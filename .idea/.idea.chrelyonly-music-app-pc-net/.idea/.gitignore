@@ -1,0 +1,12 @@
+﻿# 默认忽略的文件
+/shelf/
+/workspace.xml
+# Markdown 个人设置
+/markdown.xml
+# 基于编辑器的 HTTP 客户端请求
+/httpRequests/
+# Rider 忽略的文件
+/modules.xml
+/contentModel.xml
+/projectSettingsUpdater.xml
+/.idea.chrelyonly-music-app-pc-net.iml
