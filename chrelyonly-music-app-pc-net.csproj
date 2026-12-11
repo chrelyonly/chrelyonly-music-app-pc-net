@@ -7,6 +7,28 @@
         <Nullable>enable</Nullable>
         <ImplicitUsings>enable</ImplicitUsings>
         <UseWPF>true</UseWPF>
+        <UseWindowsForms>true</UseWindowsForms>
     </PropertyGroup>
+
+    <ItemGroup>
+      <Folder Include="data\" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <Resource Include="Assets\logo.jpg" />
+      <Resource Include="Assets\64x64.ico" />
+      <Content Include="Assets\64x64.ico">
+        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      </Content>
+      <Content Include="Assets\logo.jpg">
+        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      </Content>
+    </ItemGroup>
+
+    <ItemGroup>
+      <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+      <PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.1" />
+      <PackageReference Include="NAudio" Version="2.2.1" />
+    </ItemGroup>
 
 </Project>

@@ -1,0 +1,139 @@
+<UserControl x:Class="chrelyonly_music_app_pc_net.Views.LibraryView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             mc:Ignorable="d"
+             d:DesignHeight="600" d:DesignWidth="800">
+    <Grid Margin="24">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- Library Sub-Tabs -->
+        <Border Grid.Row="0" Background="{StaticResource GlassCardBrush}" BorderBrush="{StaticResource GlassCardBorderBrush}" BorderThickness="1" CornerRadius="18" Padding="6" HorizontalAlignment="Left" Margin="0,0,0,20" Effect="{StaticResource GlassShadow}">
+            <StackPanel Orientation="Horizontal">
+                <RadioButton Content="我的收藏 ♥" Style="{StaticResource GlassNavTabStyle}" IsChecked="{Binding SelectedTabIndex, Converter={StaticResource BoolToVisConverter}, ConverterParameter=0, Mode=TwoWay}" Click="TabFavorites_Click"/>
+                <RadioButton Content="已下载 ⬇" Style="{StaticResource GlassNavTabStyle}" IsChecked="{Binding SelectedTabIndex, Converter={StaticResource BoolToVisConverter}, ConverterParameter=1, Mode=TwoWay}" Click="TabDownloaded_Click"/>
+                <RadioButton Content="播放历史 🕒" Style="{StaticResource GlassNavTabStyle}" IsChecked="{Binding SelectedTabIndex, Converter={StaticResource BoolToVisConverter}, ConverterParameter=2, Mode=TwoWay}" Click="TabHistory_Click"/>
+            </StackPanel>
+        </Border>
+
+        <!-- Content Lists -->
+        <!-- Tab 0: Favorites -->
+        <ScrollViewer x:Name="FavoritesContainer" Grid.Row="1" VerticalScrollBarVisibility="Auto">
+            <ItemsControl ItemsSource="{Binding FavoriteTracks}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Background="{StaticResource GlassCardBrush}" BorderBrush="{StaticResource GlassCardBorderBrush}" BorderThickness="1" CornerRadius="16" Margin="0,0,0,10" Padding="12" Effect="{StaticResource CardShadow}" Cursor="Hand" ToolTip="双击播放">
+                            <Border.InputBindings>
+                                <MouseBinding MouseAction="LeftDoubleClick"
+                                              Command="{Binding DataContext.PlayFavoriteCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                              CommandParameter="{Binding}"/>
+                            </Border.InputBindings>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="50"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="150"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+
+                                <Border Grid.Column="0" CornerRadius="10" ClipToBounds="True" Width="44" Height="44">
+                                    <Image Source="{Binding FullCoverUrl}" Stretch="UniformToFill"/>
+                                </Border>
+
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="14,0,0,0">
+                                    <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="14" Foreground="{StaticResource TextPrimaryBrush}"/>
+                                    <TextBlock Text="{Binding Artist}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}"/>
+                                </StackPanel>
+
+                                <TextBlock Grid.Column="2" Text="{Binding PlayCount, StringFormat='🔥 热度 {0}'}" VerticalAlignment="Center" Foreground="{StaticResource PrimaryBrush}" FontSize="12" FontWeight="SemiBold"/>
+
+                                <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Button Style="{StaticResource CircleButtonStyle}" Width="36" Height="36"
+                                            Command="{Binding DataContext.ToggleFavoriteCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}">
+                                        <TextBlock Text="♥" Foreground="#FF6B81" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Button>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+
+        <!-- Tab 1: Downloaded -->
+        <ScrollViewer x:Name="DownloadedContainer" Grid.Row="1" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+            <ItemsControl ItemsSource="{Binding DownloadedTracks}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Background="{StaticResource GlassCardBrush}" BorderBrush="{StaticResource GlassCardBorderBrush}" BorderThickness="1" CornerRadius="16" Margin="0,0,0,10" Padding="12" Effect="{StaticResource CardShadow}" Cursor="Hand" ToolTip="双击播放">
+                            <Border.InputBindings>
+                                <MouseBinding MouseAction="LeftDoubleClick"
+                                              Command="{Binding DataContext.PlayDownloadedCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                              CommandParameter="{Binding}"/>
+                            </Border.InputBindings>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="50"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="200"/>
+                                </Grid.ColumnDefinitions>
+
+                                <Border Grid.Column="0" CornerRadius="10" ClipToBounds="True" Width="44" Height="44">
+                                    <Image Source="{Binding FullCoverUrl}" Stretch="UniformToFill"/>
+                                </Border>
+
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="14,0,0,0">
+                                    <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="14" Foreground="{StaticResource TextPrimaryBrush}"/>
+                                    <TextBlock Text="{Binding Artist}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}"/>
+                                </StackPanel>
+
+                                <TextBlock Grid.Column="2" Text="{Binding DownloadedAt, StringFormat='下载时间: {0:yyyy-MM-dd HH:mm}'}" VerticalAlignment="Center" Foreground="{StaticResource TextMutedBrush}" FontSize="11" HorizontalAlignment="Right"/>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+
+        <!-- Tab 2: History -->
+        <ScrollViewer x:Name="HistoryContainer" Grid.Row="1" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+            <ItemsControl ItemsSource="{Binding HistoryTracks}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Background="{StaticResource GlassCardBrush}" BorderBrush="{StaticResource GlassCardBorderBrush}" BorderThickness="1" CornerRadius="16" Margin="0,0,0,10" Padding="12" Effect="{StaticResource CardShadow}" Cursor="Hand" ToolTip="双击播放">
+                            <Border.InputBindings>
+                                <MouseBinding MouseAction="LeftDoubleClick"
+                                              Command="{Binding DataContext.PlayHistoryCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                              CommandParameter="{Binding}"/>
+                            </Border.InputBindings>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="50"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="180"/>
+                                </Grid.ColumnDefinitions>
+
+                                <Border Grid.Column="0" CornerRadius="10" ClipToBounds="True" Width="44" Height="44">
+                                    <Image Source="{Binding FullCoverUrl}" Stretch="UniformToFill"/>
+                                </Border>
+
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="14,0,0,0">
+                                    <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="14" Foreground="{StaticResource TextPrimaryBrush}"/>
+                                    <TextBlock Text="{Binding Artist}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}"/>
+                                </StackPanel>
+
+                                <TextBlock Grid.Column="2" Text="{Binding LastPlayedAt, StringFormat='上次播放: {0:MM-dd HH:mm}'}" VerticalAlignment="Center" Foreground="{StaticResource TextMutedBrush}" FontSize="11" HorizontalAlignment="Right"/>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+
+    </Grid>
+</UserControl>

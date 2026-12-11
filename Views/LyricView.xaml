@@ -1,0 +1,114 @@
+<UserControl x:Class="chrelyonly_music_app_pc_net.Views.LyricView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:helpers="clr-namespace:chrelyonly_music_app_pc_net.Helpers"
+             mc:Ignorable="d"
+             d:DesignHeight="600" d:DesignWidth="800">
+    <Grid Margin="32">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="320"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- Left Column: Album Art & Track Details -->
+        <StackPanel Grid.Column="0" VerticalAlignment="Center" HorizontalAlignment="Center">
+            <Border Width="260" Height="260" CornerRadius="24" ClipToBounds="True" Background="#D9E2EC" Effect="{StaticResource GlassShadow}">
+                <Image Source="{Binding Player.CurrentTrack.FullCoverUrl}" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
+            </Border>
+
+            <TextBlock Text="{Binding Player.CurrentTrack.Name, FallbackValue='未播放歌曲'}"
+                       FontSize="22" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}"
+                       TextAlignment="Center" Margin="0,24,0,0" TextTrimming="CharacterEllipsis"/>
+
+            <TextBlock Text="{Binding Player.CurrentTrack.Artist, FallbackValue='未知歌手'}"
+                       FontSize="16" Foreground="{StaticResource TextSecondaryBrush}"
+                       TextAlignment="Center" Margin="0,6,0,0" TextTrimming="CharacterEllipsis"/>
+        </StackPanel>
+
+        <!-- Right Column: Synchronized Lyric Display with Smooth Centered Scrolling & Hover Preview -->
+        <Grid Grid.Column="1" Margin="32,0,0,0">
+            <ListBox x:Name="LyricListBox" ItemsSource="{Binding Player.CurrentLyrics}"
+                     helpers:ScrollToLyricBehavior.ActiveIndex="{Binding Player.CurrentLyricIndex}"
+                     Background="Transparent"
+                     BorderThickness="0"
+                     Padding="0,180"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     ScrollViewer.VerticalScrollBarVisibility="Hidden"
+                     HorizontalContentAlignment="Left"
+                     SelectionMode="Single"
+                     PreviewMouseLeftButtonDown="LyricListBox_PreviewMouseLeftButtonDown">
+                <ListBox.ItemContainerStyle>
+                    <Style TargetType="ListBoxItem">
+                        <Setter Property="Background" Value="Transparent" />
+                        <Setter Property="BorderThickness" Value="0" />
+                        <Setter Property="Padding" Value="12,8" />
+                        <Setter Property="Margin" Value="0,2" />
+                        <Setter Property="Cursor" Value="Hand" />
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="ListBoxItem">
+                                    <Border x:Name="itemBorder" Background="{TemplateBinding Background}" CornerRadius="12" Padding="{TemplateBinding Padding}">
+                                        <ContentPresenter />
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="itemBorder" Property="Background" Value="#20FF6B81" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </ListBox.ItemContainerStyle>
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <Grid>
+                            <!-- Lyric Text Line -->
+                            <TextBlock Text="{Binding Text}" TextWrapping="Wrap" VerticalAlignment="Center">
+                                <TextBlock.Foreground>
+                                    <MultiBinding Converter="{StaticResource ActiveLyricColorConverter}">
+                                        <Binding Path="DataContext.Player.CurrentLyricIndex" RelativeSource="{RelativeSource AncestorType=UserControl}" />
+                                        <Binding Path="." />
+                                        <Binding Path="DataContext.Player.CurrentLyrics" RelativeSource="{RelativeSource AncestorType=UserControl}" />
+                                    </MultiBinding>
+                                </TextBlock.Foreground>
+                                <TextBlock.FontSize>
+                                    <MultiBinding Converter="{StaticResource ActiveLyricFontSizeConverter}">
+                                        <Binding Path="DataContext.Player.CurrentLyricIndex" RelativeSource="{RelativeSource AncestorType=UserControl}" />
+                                        <Binding Path="." />
+                                        <Binding Path="DataContext.Player.CurrentLyrics" RelativeSource="{RelativeSource AncestorType=UserControl}" />
+                                    </MultiBinding>
+                                </TextBlock.FontSize>
+                                <TextBlock.FontWeight>
+                                    <MultiBinding Converter="{StaticResource ActiveLyricFontWeightConverter}">
+                                        <Binding Path="DataContext.Player.CurrentLyricIndex" RelativeSource="{RelativeSource AncestorType=UserControl}" />
+                                        <Binding Path="." />
+                                        <Binding Path="DataContext.Player.CurrentLyrics" RelativeSource="{RelativeSource AncestorType=UserControl}" />
+                                    </MultiBinding>
+                                </TextBlock.FontWeight>
+                            </TextBlock>
+                        </Grid>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+
+            <!-- No Lyric Placeholder -->
+            <TextBlock Text="暂无歌词 或 纯音乐"
+                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                       FontSize="16" Foreground="{StaticResource TextMutedBrush}">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Player.CurrentLyrics.Count}" Value="0">
+                                <Setter Property="Visibility" Value="Visible" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
+        </Grid>
+    </Grid>
+</UserControl>
