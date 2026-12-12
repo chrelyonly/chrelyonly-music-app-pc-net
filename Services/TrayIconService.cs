@@ -71,8 +71,8 @@ public class TrayIconService
 
         var exitItem = new ToolStripMenuItem("✕ 退出程序", null, (s, e) =>
         {
-            Dispose();
-            System.Windows.Application.Current.Shutdown();
+            // Closing the real window runs its asynchronous save-and-dispose exit flow.
+            _mainWindow.Close();
         });
         contextMenu.Items.Add(exitItem);
 

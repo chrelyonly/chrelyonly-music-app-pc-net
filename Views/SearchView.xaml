@@ -9,11 +9,17 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
+        <StackPanel Grid.Row="0" Margin="4,0,0,16">
+            <TextBlock Text="发现音乐" FontSize="24" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}"/>
+            <TextBlock Text="搜索喜欢的歌曲或歌手，即刻播放或缓存到本地" Margin="0,4,0,0" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}"/>
+        </StackPanel>
+
         <!-- Search Header Bar -->
-        <Border Grid.Row="0" Background="{StaticResource GlassCardBrush}" BorderBrush="{StaticResource GlassCardBorderBrush}" BorderThickness="1" CornerRadius="22" Padding="6,6,6,6" Margin="0,0,0,12" Effect="{StaticResource GlassShadow}">
+        <Border Grid.Row="1" Background="{StaticResource GlassCardBrush}" BorderBrush="{StaticResource GlassCardBorderBrush}" BorderThickness="1" CornerRadius="22" Padding="6,6,6,6" Margin="0,0,0,12" Effect="{StaticResource GlassShadow}">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
@@ -21,27 +27,40 @@
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
-                <TextBlock Grid.Column="0" Text="🔍" FontSize="15" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" Margin="14,0,8,0"/>
-
-                <TextBox Grid.Column="1" Text="{Binding SearchKeyword, UpdateSourceTrigger=PropertyChanged}"
-                         BorderThickness="0"
-                         Background="Transparent"
-                         Foreground="{StaticResource TextPrimaryBrush}"
-                         FontSize="14"
-                         VerticalAlignment="Center"
-                         Margin="4,0"
-                         Padding="4,6">
-                    <TextBox.InputBindings>
-                        <KeyBinding Key="Enter" Command="{Binding SearchCommand}" />
-                    </TextBox.InputBindings>
-                </TextBox>
-
-                <Button Grid.Column="2" Content="搜索" Style="{StaticResource AccentButtonStyle}" Command="{Binding SearchCommand}" Width="80" Height="36" VerticalAlignment="Center" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" Padding="0"/>
+                <TextBlock Grid.Column="0" Text="⌕" FontSize="22" Foreground="{StaticResource PrimaryBrush}" VerticalAlignment="Center" Margin="14,0,8,0"/>
+                <Grid Grid.Column="1" VerticalAlignment="Center">
+                    <TextBox x:Name="SearchBox" Text="{Binding SearchKeyword, UpdateSourceTrigger=PropertyChanged}"
+                             BorderThickness="0" Background="Transparent" Foreground="{StaticResource TextPrimaryBrush}"
+                             FontSize="14" Margin="4,0" Padding="4,6"
+                             ToolTip="搜索歌曲或歌手，按 Enter 开始搜索"
+                             AutomationProperties.Name="搜索歌曲或歌手">
+                        <TextBox.InputBindings>
+                            <KeyBinding Key="Enter" Command="{Binding SearchCommand}"/>
+                        </TextBox.InputBindings>
+                    </TextBox>
+                    <TextBlock Text="搜索歌曲或歌手…" Margin="12,0" VerticalAlignment="Center"
+                               FontSize="14" Foreground="{StaticResource TextMutedBrush}" IsHitTestVisible="False">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding SearchKeyword}" Value="">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </Grid>
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Content="清除" Style="{StaticResource GlassButtonStyle}" Command="{Binding ClearSearchCommand}" Margin="0,0,8,0" Padding="10,6" ToolTip="清空搜索"/>
+                    <Button Content="搜索" Style="{StaticResource AccentButtonStyle}" Command="{Binding SearchCommand}" Width="80" Height="36" Padding="0"/>
+                </StackPanel>
             </Grid>
         </Border>
 
         <!-- Quick Tags -->
-        <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="4,0,0,12">
+        <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="4,0,0,12">
             <TextBlock Text="热门搜索: " Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" FontSize="12" Margin="0,0,8,0"/>
             <Button Content="勾指起誓" Style="{StaticResource TagButtonStyle}" Margin="0,0,6,0" Command="{Binding SearchCommand}" CommandParameter="勾指起誓"/>
             <Button Content="洛天依" Style="{StaticResource TagButtonStyle}" Margin="0,0,6,0" Command="{Binding SearchCommand}" CommandParameter="洛天依"/>
@@ -50,19 +69,21 @@
         </StackPanel>
 
         <!-- Full Width Track List Area (Preview Module Removed) -->
-        <Border Grid.Row="2" Background="{StaticResource GlassCardBrush}" BorderBrush="{StaticResource GlassCardBorderBrush}" BorderThickness="1" CornerRadius="20" Padding="12" Effect="{StaticResource GlassShadow}">
+        <Border Grid.Row="3" Background="{StaticResource GlassCardBrush}" BorderBrush="{StaticResource GlassCardBorderBrush}" BorderThickness="1" CornerRadius="20" Padding="12" Effect="{StaticResource GlassShadow}">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
 
-                <ProgressBar Grid.Row="0" IsIndeterminate="True" Height="3" VerticalAlignment="Top"
+                <DockPanel Grid.Row="0" Margin="0,0,0,8">
+                    <TextBlock Text="{Binding SearchStatus}" DockPanel.Dock="Left" VerticalAlignment="Center" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}"/>
+                    <ProgressBar IsIndeterminate="True" Height="3" Width="90" DockPanel.Dock="Right"
                              Visibility="{Binding IsSearching, Converter={StaticResource BoolToVisConverter}}"
-                             Foreground="{StaticResource PrimaryBrush}" Background="Transparent" BorderThickness="0" Margin="0,0,0,8"/>
-
-                <!-- ListView for Song Tracks -->
-                <ListView Grid.Row="1" ItemsSource="{Binding SearchResults}" SelectedItem="{Binding SelectedTrack, Mode=TwoWay}"
+                             Foreground="{StaticResource PrimaryBrush}" Background="Transparent" BorderThickness="0"/>
+                </DockPanel>
+                <Grid Grid.Row="1">
+                <ListView ItemsSource="{Binding SearchResults}" SelectedItem="{Binding SelectedTrack, Mode=TwoWay}"
                           Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                     <ListView.ItemContainerStyle>
                         <Style TargetType="ListViewItem">
@@ -71,6 +92,7 @@
                             <Setter Property="Padding" Value="8,8"/>
                             <Setter Property="Margin" Value="0,2"/>
                             <Setter Property="Cursor" Value="Hand"/>
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
                             <Setter Property="Template">
                                 <Setter.Value>
                                     <ControlTemplate TargetType="ListViewItem">
@@ -80,7 +102,7 @@
                                                               Command="{Binding DataContext.PlayTrackCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                               CommandParameter="{Binding}"/>
                                             </Border.InputBindings>
-                                            <ContentPresenter/>
+                                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"/>
                                         </Border>
                                         <ControlTemplate.Triggers>
                                             <Trigger Property="IsMouseOver" Value="True">
@@ -102,31 +124,35 @@
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="42"/>
                                     <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="120"/>
+                                    <ColumnDefinition Width="90"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
 
                                 <!-- Cover Thumbnail -->
                                 <Border Grid.Column="0" Width="36" Height="36" CornerRadius="8" ClipToBounds="True" Background="#E2E8F0">
-                                    <Image Source="{Binding FullCoverUrl}" Stretch="UniformToFill"/>
+                                    <Image Source="{Binding CoverSource}" Stretch="UniformToFill"/>
                                 </Border>
 
                                 <!-- Title & Artist -->
-                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="10,0,0,0">
-                                    <StackPanel Orientation="Horizontal">
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="10,0,12,0">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
                                         <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="13" Foreground="{StaticResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis"/>
 
-                                        <!-- Active Playing Badge Indicator -->
-                                        <Border CornerRadius="8" Background="#FF6B81" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center">
+                                        <!-- Active Track Badge Indicator -->
+                                        <Border Grid.Column="1" CornerRadius="8" Background="#FF6B81" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center">
                                             <Border.Visibility>
                                                 <MultiBinding Converter="{StaticResource TrackToPlayingVisibilityConverter}">
                                                     <Binding Path="Id"/>
                                                     <Binding Path="DataContext.Player.CurrentTrack" RelativeSource="{RelativeSource AncestorType=UserControl}"/>
                                                 </MultiBinding>
                                             </Border.Visibility>
-                                            <TextBlock Text="🎵 播放中" Foreground="White" FontSize="9" FontWeight="Bold"/>
+                                            <TextBlock Text="♪ 当前歌曲" Foreground="White" FontSize="9" FontWeight="Bold"/>
                                         </Border>
-                                    </StackPanel>
+                                    </Grid>
                                     <TextBlock Text="{Binding Artist}" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
                                 </StackPanel>
 
@@ -135,7 +161,12 @@
 
                                 <!-- Actions -->
                                 <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Button Content="▶" Style="{StaticResource CircleButtonStyle}" Width="32" Height="32" Margin="0,0,6,0"
+                                            Command="{Binding DataContext.PlayTrackCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}" ToolTip="播放这首歌曲" AutomationProperties.Name="播放这首歌曲"/>
                                     <Button Style="{StaticResource CircleButtonStyle}" Width="32" Height="32" Margin="0,0,6,0"
+                                            IsEnabled="{Binding IsFavoriteBusy, Converter={StaticResource InverseBoolConverter}}"
+                                            ToolTip="收藏或取消收藏"
                                             Command="{Binding DataContext.ToggleFavoriteCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                             CommandParameter="{Binding}">
                                         <TextBlock Text="{Binding IsFavorite, Converter={StaticResource FavoriteIconConverter}}"
@@ -143,16 +174,45 @@
                                                    FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                     </Button>
 
-                                    <Button Style="{StaticResource CircleButtonStyle}" Width="32" Height="32"
-                                            Command="{Binding DataContext.DownloadTrackCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                            CommandParameter="{Binding}" ToolTip="下载缓存">
-                                        <TextBlock Text="⬇" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                    </Button>
+                                    <StackPanel Width="82" VerticalAlignment="Center">
+                                        <Button Style="{StaticResource GlassButtonStyle}" Padding="6,4"
+                                                IsEnabled="{Binding IsDownloading, Converter={StaticResource InverseBoolConverter}}"
+                                                Command="{Binding DataContext.DownloadTrackCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}" ToolTip="下载到本地缓存">
+                                            <TextBlock FontSize="11">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Text" Value="⬇ 缓存"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsDownloaded}" Value="True">
+                                                                <Setter Property="Text" Value="✓ 已缓存"/>
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding IsDownloading}" Value="True">
+                                                                <Setter Property="Text" Value="下载中…"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                        </Button>
+                                        <StackPanel Visibility="{Binding IsDownloading, Converter={StaticResource BoolToVisConverter}}" Margin="0,4,0,0">
+                                            <ProgressBar Minimum="0" Maximum="100" Value="{Binding DownloadProgress, Mode=OneWay}" Height="3"
+                                                         Foreground="{StaticResource PrimaryBrush}"/>
+                                            <TextBlock Text="{Binding DownloadProgress, StringFormat={}{0:F0}%}" HorizontalAlignment="Center"
+                                                       FontSize="10" Foreground="{StaticResource TextMutedBrush}"/>
+                                        </StackPanel>
+                                    </StackPanel>
                                 </StackPanel>
                             </Grid>
                         </DataTemplate>
                     </ListView.ItemTemplate>
                 </ListView>
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding SearchResults.Count, Converter={StaticResource CountToVisibilityConverter}}">
+                    <TextBlock Text="♪" FontSize="30" Foreground="{StaticResource PrimaryBrush}" HorizontalAlignment="Center"/>
+                    <TextBlock Text="{Binding SearchStatus}" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,8,0,0"/>
+                    <Button Content="重新搜索" Style="{StaticResource TagButtonStyle}" Command="{Binding SearchCommand}" Margin="0,10,0,0" Visibility="{Binding HasError, Converter={StaticResource BoolToVisConverter}}"/>
+                </StackPanel>
+                </Grid>
             </Grid>
         </Border>
     </Grid>

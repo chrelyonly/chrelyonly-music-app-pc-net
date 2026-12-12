@@ -7,10 +7,10 @@
         xmlns:vm="clr-namespace:chrelyonly_music_app_pc_net.ViewModels"
         mc:Ignorable="d"
         Title="莓莓音乐修仙版"
-        Height="780" Width="1140"
+        Height="780" Width="1140" MinHeight="620" MinWidth="860"
         WindowStyle="None"
-        ResizeMode="NoResize"
-        AllowsTransparency="True"
+        ResizeMode="CanResize"
+        AllowsTransparency="False"
         Background="Transparent"
         UseLayoutRounding="True"
         SnapsToDevicePixels="True"
@@ -20,7 +20,7 @@
         WindowStartupLocation="CenterScreen">
 
     <WindowChrome.WindowChrome>
-        <WindowChrome GlassFrameThickness="0" CornerRadius="0" CaptionHeight="0" ResizeBorderThickness="0"/>
+        <WindowChrome GlassFrameThickness="0" CornerRadius="0" CaptionHeight="0" ResizeBorderThickness="6"/>
     </WindowChrome.WindowChrome>
 
     <Window.DataContext>
@@ -34,15 +34,7 @@
             BorderThickness="1"
             ClipToBounds="True">
         <Grid>
-            <!-- Core Feature: Blurred background image of currently playing music cover art -->
-            <Grid ClipToBounds="True">
-                <Image Source="{Binding Player.CurrentTrack.FullCoverUrl}" Stretch="UniformToFill" Opacity="0.4" RenderOptions.BitmapScalingMode="LowQuality">
-                    <Image.Effect>
-                        <BlurEffect Radius="90"/>
-                    </Image.Effect>
-                </Image>
-                <Rectangle Fill="#85FFF7F9"/>
-            </Grid>
+            <Grid Background="{StaticResource GlassBackgroundBrush}"/>
 
             <Grid>
                 <Grid.RowDefinitions>
@@ -72,16 +64,16 @@
                             </Border>
                             <StackPanel VerticalAlignment="Center">
                                 <TextBlock Text="莓莓音乐修仙版" FontWeight="Bold" FontSize="15" Foreground="{StaticResource TextPrimaryBrush}"/>
-                                <TextBlock Text="Cute Liquid Glass Edition" FontSize="10" Foreground="{StaticResource TextMutedBrush}"/>
+                                <TextBlock Text="让喜欢的音乐，陪你片刻" FontSize="10" Foreground="{StaticResource TextMutedBrush}"/>
                             </StackPanel>
                         </StackPanel>
 
                         <!-- Navigation Tabs -->
                         <Border Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center" Background="#80FFFFFF" CornerRadius="16" Padding="4" Effect="{StaticResource CardShadow}">
                             <StackPanel Orientation="Horizontal">
-                                <RadioButton Content="推荐 / 搜索" Style="{StaticResource GlassNavTabStyle}" Click="NavSearch_Click" IsChecked="True"/>
-                                <RadioButton Content="我的歌单" Style="{StaticResource GlassNavTabStyle}" Click="NavLibrary_Click"/>
-                                <RadioButton Content="歌词" Style="{StaticResource GlassNavTabStyle}" Click="NavLyric_Click"/>
+                                <RadioButton Content="搜索" Style="{StaticResource GlassNavTabStyle}" Click="NavSearch_Click" IsChecked="{Binding CurrentPage, Converter={StaticResource PageEqualsConverter}, ConverterParameter=Search, Mode=OneWay}"/>
+                                <RadioButton Content="音乐库" Style="{StaticResource GlassNavTabStyle}" Click="NavLibrary_Click" IsChecked="{Binding CurrentPage, Converter={StaticResource PageEqualsConverter}, ConverterParameter=Library, Mode=OneWay}"/>
+                                <RadioButton Content="歌词" Style="{StaticResource GlassNavTabStyle}" Click="NavLyric_Click" IsChecked="{Binding CurrentPage, Converter={StaticResource PageEqualsConverter}, ConverterParameter=Lyric, Mode=OneWay}"/>
                             </StackPanel>
                         </Border>
 
@@ -89,6 +81,7 @@
                         <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                 <Button Style="{StaticResource WinMinimizeButtonStyle}" Click="BtnMinimize_Click" ToolTip="最小化"/>
+                                <Button Content="□" Style="{StaticResource CircleButtonStyle}" Width="36" Height="32" Click="BtnMaximize_Click" ToolTip="最大化 / 还原"/>
                                 <Button Style="{StaticResource WinCloseButtonStyle}" Click="BtnClose_Click" ToolTip="关闭 (最小化到托盘)"/>
                             </StackPanel>
                         </StackPanel>
@@ -97,9 +90,15 @@
 
                 <!-- Main Content Area -->
                 <Grid Grid.Row="1">
-                    <views:SearchView x:Name="ViewSearch" DataContext="{Binding SearchVM}" Visibility="Visible"/>
-                    <views:LibraryView x:Name="ViewLibrary" DataContext="{Binding LibraryVM}" Visibility="Collapsed"/>
-                    <views:LyricView x:Name="ViewLyric" DataContext="{Binding}" Visibility="Collapsed"/>
+                    <views:SearchView x:Name="ViewSearch" DataContext="{Binding SearchVM}">
+                        <views:SearchView.Style><Style TargetType="views:SearchView"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding DataContext.CurrentPage, RelativeSource={RelativeSource AncestorType=Window}}" Value="Search"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></views:SearchView.Style>
+                    </views:SearchView>
+                    <views:LibraryView x:Name="ViewLibrary" DataContext="{Binding LibraryVM}">
+                        <views:LibraryView.Style><Style TargetType="views:LibraryView"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding DataContext.CurrentPage, RelativeSource={RelativeSource AncestorType=Window}}" Value="Library"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></views:LibraryView.Style>
+                    </views:LibraryView>
+                    <views:LyricView x:Name="ViewLyric" DataContext="{Binding}">
+                        <views:LyricView.Style><Style TargetType="views:LyricView"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding DataContext.CurrentPage, RelativeSource={RelativeSource AncestorType=Window}}" Value="Lyric"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></views:LyricView.Style>
+                    </views:LyricView>
 
                     <!-- Floating Playlist Queue Drawer / Popup Panel -->
                     <Border Width="360" HorizontalAlignment="Right" VerticalAlignment="Stretch" Margin="0,12,24,12"
@@ -117,7 +116,7 @@
                             <!-- Header -->
                             <Grid Grid.Row="0" Margin="0,0,0,12">
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <TextBlock Text="📜 播放列表队列" FontWeight="Bold" FontSize="14" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center"/>
+                                    <TextBlock Text="≡ 播放队列" FontWeight="Bold" FontSize="14" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center"/>
                                     <TextBlock Text="{Binding Player.Playlist.Count, StringFormat=' ({0}首)'}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="6,0,0,0"/>
                                 </StackPanel>
                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
@@ -134,7 +133,7 @@
                                             <Setter.Value>
                                                 <MultiBinding Converter="{StaticResource TrackToPlayingBackgroundConverter}">
                                                     <Binding Path="Id"/>
-                                                    <Binding Path="DataContext.Player.CurrentTrack" RelativeSource="{RelativeSource AncestorType=UserControl}"/>
+                                                    <Binding Path="DataContext.Player.CurrentTrack" RelativeSource="{RelativeSource AncestorType=Window}"/>
                                                 </MultiBinding>
                                             </Setter.Value>
                                         </Setter>
@@ -148,7 +147,7 @@
                                                     <Border x:Name="itemBorder" Background="{TemplateBinding Background}" CornerRadius="10" Padding="{TemplateBinding Padding}">
                                                         <Border.InputBindings>
                                                             <MouseBinding MouseAction="LeftDoubleClick"
-                                                                          Command="{Binding DataContext.PlayTrackFromPlaylistCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                                          Command="{Binding DataContext.PlayTrackFromPlaylistCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                                           CommandParameter="{Binding}"/>
                                                         </Border.InputBindings>
                                                         <ContentPresenter/>
@@ -180,14 +179,14 @@
 
                                             <!-- Play Button -->
                                             <Button Grid.Column="1" Style="{StaticResource CircleButtonStyle}" Width="28" Height="28" Margin="0,0,6,0"
-                                                    Command="{Binding DataContext.PlayTrackFromPlaylistCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    Command="{Binding DataContext.PlayTrackFromPlaylistCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                     CommandParameter="{Binding}" ToolTip="播放">
                                                 <TextBlock Text="▶" FontSize="10" Foreground="{StaticResource PrimaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                             </Button>
 
                                             <!-- Remove Button -->
                                             <Button Grid.Column="2" Style="{StaticResource CircleButtonStyle}" Width="28" Height="28"
-                                                    Command="{Binding DataContext.RemoveFromPlaylistCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    Command="{Binding DataContext.RemoveFromPlaylistCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                     CommandParameter="{Binding}" ToolTip="从队列移除">
                                                 <TextBlock Text="✕" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                             </Button>
@@ -213,7 +212,10 @@
                     </Border>
                 </Grid>
 
-                <!-- Bottom Floating Liquid Glass Audio Player Dock (Cute Modern Style) -->
+                    <Border Grid.Row="2" Background="#FFFFFDFC" BorderBrush="{StaticResource GlassCardBorderBrush}" BorderThickness="1" CornerRadius="12" Panel.ZIndex="1" Padding="10,3" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,2" IsHitTestVisible="False">
+                        <TextBlock Text="{Binding Player.StatusMessage}" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11"/>
+                    </Border>
+
                 <Border Grid.Row="2" Margin="24,0,24,20"
                         Background="#D6FFFFFF"
                         BorderBrush="{StaticResource GlassCardBorderBrush}"
@@ -244,7 +246,7 @@
                                 </Grid.ColumnDefinitions>
 
                                 <Border Grid.Column="0" Width="46" Height="46" CornerRadius="12" ClipToBounds="True" Background="#E2E8F0">
-                                    <Image Source="{Binding Player.CurrentTrack.FullCoverUrl}" Stretch="UniformToFill"/>
+                                    <Image Source="{Binding Player.CurrentTrack.CoverSource, TargetNullValue=/Assets/logo.jpg, FallbackValue=/Assets/logo.jpg}" Stretch="UniformToFill"/>
                                 </Border>
 
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="12,0,0,0">
@@ -252,7 +254,8 @@
                                     <TextBlock Text="{Binding Player.CurrentTrack.Artist, FallbackValue='请选择歌曲'}" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
                                 </StackPanel>
 
-                                <Button Grid.Column="2" Style="{StaticResource CircleButtonStyle}" Width="32" Height="32" Command="{Binding ToggleFavoriteCurrentCommand}">
+                                <Button Grid.Column="2" Style="{StaticResource CircleButtonStyle}" Width="32" Height="32" Command="{Binding ToggleFavoriteCurrentCommand}"
+                                        IsEnabled="{Binding Player.CurrentTrack.IsFavoriteBusy, Converter={StaticResource InverseBoolConverter}, FallbackValue=False}" ToolTip="收藏或取消收藏">
                                     <TextBlock Text="{Binding Player.CurrentTrack.IsFavorite, Converter={StaticResource FavoriteIconConverter}}"
                                                Foreground="{Binding Player.CurrentTrack.IsFavorite, Converter={StaticResource FavoriteColorConverter}}"
                                                FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center"/>
@@ -264,7 +267,7 @@
                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
                                     <!-- Previous Button (◄I) -->
                                     <Button Style="{StaticResource CircleButtonStyle}" Width="38" Height="38" VerticalAlignment="Center" Margin="0,0,16,0"
-                                            Command="{Binding Player.PlayPreviousAsyncCommand}" ToolTip="上一首">
+                                            Command="{Binding Player.PlayPreviousCommand}" ToolTip="上一首">
                                         <Path Data="M6,6 L6,18 L8,18 L8,6 Z M18,6 L10,12 L18,18 Z"
                                               Fill="{StaticResource TextPrimaryBrush}"
                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
@@ -272,7 +275,7 @@
 
                                     <!-- Cute Play / Pause Center Button -->
                                     <Button Style="{StaticResource CircleAccentButtonStyle}" Width="52" Height="52" VerticalAlignment="Center"
-                                            Command="{Binding Player.TogglePlayCommand}">
+                                            Command="{Binding Player.TogglePlayCommand}" ToolTip="播放或暂停（加载时暂不可用）">
                                         <Grid HorizontalAlignment="Center" VerticalAlignment="Center">
                                             <!-- Play Vector Path -->
                                             <Path Data="M0,0 L13,8 L0,16 Z" Fill="White" Stretch="Uniform" Width="13" Height="16"
@@ -281,14 +284,14 @@
                                                     <Style TargetType="Path">
                                                         <Setter Property="Visibility" Value="Visible" />
                                                         <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding Player.IsPlaying}" Value="True">
-                                                                <Setter Property="Visibility" Value="Collapsed" />
-                                                            </DataTrigger>
+                                                <DataTrigger Binding="{Binding Player.IsPlaying}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                                <DataTrigger Binding="{Binding Player.IsLoading}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
                                                         </Style.Triggers>
                                                     </Style>
                                                 </Path.Style>
                                             </Path>
 
+                                            <TextBlock Text="…" FontSize="22" Foreground="White" Visibility="{Binding Player.IsLoading, Converter={StaticResource BoolToVisConverter}}"/>
                                             <!-- Pause Vector Path -->
                                             <Path Data="M0,0 L4,0 L4,16 L0,16 Z M8,0 L12,0 L12,16 L8,16 Z" Fill="White" Stretch="Uniform" Width="12" Height="16"
                                                   HorizontalAlignment="Center" VerticalAlignment="Center">
@@ -296,9 +299,10 @@
                                                     <Style TargetType="Path">
                                                         <Setter Property="Visibility" Value="Collapsed" />
                                                         <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding Player.IsPlaying}" Value="True">
-                                                                <Setter Property="Visibility" Value="Visible" />
-                                                            </DataTrigger>
+
+                                                        <DataTrigger Binding="{Binding Player.IsPlaying}" Value="True">
+                                                            <Setter Property="Visibility" Value="Visible" />
+                                                        </DataTrigger>
                                                         </Style.Triggers>
                                                     </Style>
                                                 </Path.Style>
@@ -308,7 +312,7 @@
 
                                     <!-- Next Button (I►) -->
                                     <Button Style="{StaticResource CircleButtonStyle}" Width="38" Height="38" VerticalAlignment="Center" Margin="16,0,0,0"
-                                            Command="{Binding Player.PlayNextAsyncCommand}" ToolTip="下一首">
+                                            Command="{Binding Player.PlayNextCommand}" ToolTip="下一首">
                                         <Path Data="M6,6 L14,12 L6,18 Z M16,6 L18,6 L18,18 L16,18 Z"
                                               Fill="{StaticResource TextPrimaryBrush}"
                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
@@ -328,14 +332,14 @@
                                 <!-- Playlist Queue Button -->
                                 <Button Style="{StaticResource CircleButtonStyle}" Width="36" Height="36" VerticalAlignment="Center" Margin="0,0,8,0"
                                         Command="{Binding TogglePlaylistCommand}" ToolTip="播放列表队列">
-                                    <TextBlock Text="📜" FontSize="13" Foreground="{StaticResource TextPrimaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    <TextBlock Text="队列" FontSize="13" Foreground="{StaticResource TextPrimaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 </Button>
 
                                 <!-- Vertical Volume Popup Button & Popup -->
                                 <Grid VerticalAlignment="Center">
                                     <Button x:Name="VolumeButton" Style="{StaticResource CircleButtonStyle}" Width="36" Height="36"
                                             Command="{Binding ToggleVolumePopupCommand}" ToolTip="调整音量">
-                                        <TextBlock Text="🔊" FontSize="13" Foreground="{StaticResource TextSecondaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        <TextBlock Text="&#xE767;" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="{StaticResource TextSecondaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                     </Button>
 
                                     <Popup IsOpen="{Binding ShowVolumePopup}" PlacementTarget="{Binding ElementName=VolumeButton}" Placement="Top" StaysOpen="False" AllowsTransparency="True">
@@ -362,7 +366,7 @@
                                        FontSize="11" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" Margin="0,0,12,0"/>
 
                             <Slider x:Name="ProgressSlider" Grid.Column="1" Style="{StaticResource ModernSliderStyle}" VerticalAlignment="Center"
-                                    Minimum="0" Maximum="{Binding Player.TotalDuration.TotalSeconds, Mode=OneWay}"
+                                    IsEnabled="{Binding Player.CanSeek}" Minimum="0" Maximum="{Binding Player.TotalDuration.TotalSeconds, Mode=OneWay}"
                                     Value="{Binding Player.CurrentPosition, Converter={StaticResource DoubleToTimeSpanConverter}, Mode=TwoWay}"
                                     PreviewMouseDown="ProgressSlider_PreviewMouseDown"
                                     Thumb.DragCompleted="ProgressSlider_DragCompleted"/>

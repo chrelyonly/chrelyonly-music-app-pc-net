@@ -5,6 +5,11 @@
              StartupUri="MainWindow.xaml">
     <Application.Resources>
         <!-- Converters -->
+        <converters:PageEqualsConverter x:Key="PageEqualsConverter" />
+        <converters:IndexToVisibilityConverter x:Key="IndexToVisibilityConverter" />
+        <converters:InverseBoolConverter x:Key="InverseBoolConverter" />
+        <converters:IndexEqualsConverter x:Key="IndexEqualsConverter" />
+        <converters:CountToVisibilityConverter x:Key="CountToVisibilityConverter" />
         <converters:TimeSpanToStringConverter x:Key="TimeSpanToStringConverter" />
         <converters:DoubleToTimeSpanConverter x:Key="DoubleToTimeSpanConverter" />
         <converters:FavoriteIconConverter x:Key="FavoriteIconConverter" />
@@ -24,20 +29,20 @@
         <SolidColorBrush x:Key="PrimaryBrush" Color="{StaticResource PrimaryColor}" />
         <SolidColorBrush x:Key="PrimaryHoverBrush" Color="{StaticResource PrimaryHoverColor}" />
 
-        <SolidColorBrush x:Key="GlassBackgroundBrush" Color="#FFF7F9" />
-        <SolidColorBrush x:Key="GlassCardBrush" Color="#EBFFFFFF" />
+        <SolidColorBrush x:Key="GlassBackgroundBrush" Color="#FFF7F5F4" />
+        <SolidColorBrush x:Key="GlassCardBrush" Color="#FFFEFDFB" />
         <SolidColorBrush x:Key="GlassCardHoverBrush" Color="#FFFFFFFF" />
-        <SolidColorBrush x:Key="GlassCardBorderBrush" Color="#60FFB8C6" />
-        <SolidColorBrush x:Key="GlassHeaderBrush" Color="#CCFFFFFF" />
+        <SolidColorBrush x:Key="GlassCardBorderBrush" Color="#FFECE3E2" />
+        <SolidColorBrush x:Key="GlassHeaderBrush" Color="#FFFEFDFB" />
 
         <SolidColorBrush x:Key="TextPrimaryBrush" Color="#2D3436" />
         <SolidColorBrush x:Key="TextSecondaryBrush" Color="#636E72" />
-        <SolidColorBrush x:Key="TextMutedBrush" Color="#B2BEC3" />
+        <SolidColorBrush x:Key="TextMutedBrush" Color="#FF8C9297" />
 
         <!-- Glass Drop Shadows -->
-        <DropShadowEffect x:Key="GlassShadow" BlurRadius="20" ShadowDepth="4" Direction="270" Color="#FF6B81" Opacity="0.08" />
-        <DropShadowEffect x:Key="CardShadow" BlurRadius="12" ShadowDepth="2" Direction="270" Color="#000000" Opacity="0.04" />
-        <DropShadowEffect x:Key="AccentShadow" BlurRadius="16" ShadowDepth="3" Direction="270" Color="#FF6B81" Opacity="0.3" />
+        <DropShadowEffect x:Key="GlassShadow" BlurRadius="14" ShadowDepth="2" Direction="270" Color="#FF805D66" Opacity="0.06" />
+        <DropShadowEffect x:Key="CardShadow" BlurRadius="8" ShadowDepth="1" Direction="270" Color="#FF805D66" Opacity="0.04" />
+        <DropShadowEffect x:Key="AccentShadow" BlurRadius="12" ShadowDepth="2" Direction="270" Color="#FF6B81" Opacity="0.18" />
 
         <!-- Windows 11 Fluent Window Controls -->
         <Style x:Key="WinMinimizeButtonStyle" TargetType="Button">
@@ -103,9 +108,9 @@
                                 Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="16"
-                                Effect="{StaticResource CardShadow}">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0" />
+                                CornerRadius="12">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                              Margin="{TemplateBinding Padding}" RecognizesAccessKey="True" />
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
@@ -115,6 +120,8 @@
                             <Trigger Property="IsPressed" Value="True">
                                 <Setter TargetName="border" Property="Background" Value="#FFE2E6" />
                             </Trigger>
+                            <Trigger Property="IsEnabled" Value="False"><Setter TargetName="border" Property="Opacity" Value="0.48"/></Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="border" Property="BorderBrush" Value="{StaticResource PrimaryBrush}"/></Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
@@ -169,12 +176,14 @@
                                 Background="{TemplateBinding Background}"
                                 CornerRadius="16"
                                 Effect="{StaticResource AccentShadow}">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0" />
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" Margin="{TemplateBinding Padding}" />
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="border" Property="Background" Value="{StaticResource PrimaryHoverBrush}" />
                             </Trigger>
+                            <Trigger Property="IsEnabled" Value="False"><Setter TargetName="border" Property="Opacity" Value="0.48"/></Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="border" Property="Opacity" Value="0.8"/></Trigger>
                             <Trigger Property="IsPressed" Value="True">
                                 <Setter TargetName="border" Property="Background" Value="#E0324C" />
                             </Trigger>
@@ -213,8 +222,8 @@
                                 <Setter TargetName="border" Property="Background" Value="#FFFFFFFF" />
                                 <Setter TargetName="border" Property="BorderBrush" Value="#FF6B81" />
                             </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="border" Property="Background" Value="#FFE2E6" />
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="border" Property="Opacity" Value="0.48" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -246,6 +255,8 @@
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="border" Property="Background" Value="{StaticResource PrimaryHoverBrush}" />
                             </Trigger>
+                            <Trigger Property="IsEnabled" Value="False"><Setter TargetName="border" Property="Opacity" Value="0.48"/></Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="border" Property="Opacity" Value="0.8"/></Trigger>
                             <Trigger Property="IsPressed" Value="True">
                                 <Setter TargetName="border" Property="Background" Value="#E0324C" />
                             </Trigger>

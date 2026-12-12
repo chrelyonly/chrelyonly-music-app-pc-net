@@ -42,10 +42,15 @@ public partial class MainViewModel : ObservableObject
         ApiService = new MusicApiService(DbService);
         Player = new AudioPlayerService(ApiService, DbService);
 
+        Player.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(AudioPlayerService.CurrentTrack))
+                ToggleFavoriteCurrentCommand.NotifyCanExecuteChanged();
+        };
+
         SearchVM = new SearchViewModel(ApiService, DbService, Player);
         LibraryVM = new LibraryViewModel(DbService, Player);
 
-        _ = SearchVM.SearchAsync();
         _ = RestoreLastPlayedTrackAsync();
     }
 
@@ -59,9 +64,7 @@ public partial class MainViewModel : ObservableObject
                 var track = await DbService.GetTrackByIdAsync(trackId);
                 if (track != null)
                 {
-                    Player.CurrentTrack = track;
-                    Player.CurrentLyrics = LyricParser.Parse(track.NameLyric);
-                    Player.CurrentPosition = position;
+                    Player.RestoreTrack(track, position);
                     LogService.Log($"Restored last played track: {track.Name} - {track.Artist} at {position:mm\\:ss}");
                 }
             }
@@ -134,12 +137,11 @@ public partial class MainViewModel : ObservableObject
         };
     }
 
-    [RelayCommand]
+    private bool CanToggleFavoriteCurrent() => Player.CurrentTrack != null;
+
+    [RelayCommand(CanExecute = nameof(CanToggleFavoriteCurrent))]
     public async Task ToggleFavoriteCurrentAsync()
     {
-        if (Player.CurrentTrack == null) return;
-        Player.CurrentTrack.IsFavorite = !Player.CurrentTrack.IsFavorite;
-        await DbService.UpdateTrackFavoriteAsync(Player.CurrentTrack.Id, Player.CurrentTrack.IsFavorite);
-        OnPropertyChanged(nameof(Player));
+        await SearchVM.ToggleFavoriteAsync(Player.CurrentTrack);
     }
 }

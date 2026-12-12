@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.IO;
 using System.Windows.Threading;
 using NAudio.Wave;
@@ -8,52 +9,35 @@ using chrelyonly_music_app_pc_net.Models;
 
 namespace chrelyonly_music_app_pc_net.Services;
 
-public enum PlaybackMode
-{
-    Sequential,
-    RepeatAll,
-    RepeatOne,
-    Shuffle
-}
+public enum PlaybackMode { Sequential, RepeatAll, RepeatOne, Shuffle }
 
-public partial class AudioPlayerService : ObservableObject
+public partial class AudioPlayerService : ObservableObject, IDisposable
 {
     private IWavePlayer? _waveOut;
     private WaveStream? _audioReader;
-
-    private readonly DispatcherTimer _timer = new();
+    private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(200) };
     private readonly MusicApiService _apiService;
     private readonly DatabaseService _dbService;
-
-    [ObservableProperty]
+    private CancellationTokenSource? _loadCancellation;
+    private int _version;
+    private int _lastSavedSecond = -1;
+    private bool _disposed;
+    private Task _pendingPositionSave = Task.CompletedTask;
+    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(TogglePlayCommand)),
+     NotifyCanExecuteChangedFor(nameof(PlayNextCommand)), NotifyCanExecuteChangedFor(nameof(PlayPreviousCommand))]
     private MusicTrack? _currentTrack;
-
-    [ObservableProperty]
-    private bool _isPlaying;
-
-    [ObservableProperty]
-    private TimeSpan _currentPosition = TimeSpan.Zero;
-
-    [ObservableProperty]
-    private TimeSpan _totalDuration = TimeSpan.Zero;
-
-    [ObservableProperty]
-    private double _volume = 0.8;
-
-    [ObservableProperty]
-    private PlaybackMode _mode = PlaybackMode.RepeatAll;
-
-    [ObservableProperty]
-    private List<LyricLine> _currentLyrics = new();
-
-    [ObservableProperty]
-    private int _currentLyricIndex = -1;
-
-    [ObservableProperty]
+    [ObservableProperty] private bool _isPlaying;
+    [ObservableProperty] private TimeSpan _currentPosition;
+    [ObservableProperty] private TimeSpan _totalDuration;
+    [ObservableProperty] private double _volume = 0.8;
+    [ObservableProperty] private PlaybackMode _mode = PlaybackMode.RepeatAll;
+    [ObservableProperty] private List<LyricLine> _currentLyrics = new();
+    [ObservableProperty] private int _currentLyricIndex = -1;
+    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(TogglePlayCommand)), NotifyPropertyChangedFor(nameof(CanSeek))]
     private bool _isLoading;
-
-    public List<MusicTrack> Playlist { get; set; } = new();
-
+    [ObservableProperty] private string _statusMessage = "准备好，听一首喜欢的歌";
+    public bool CanSeek => !IsLoading && _audioReader != null;
+    public ObservableCollection<MusicTrack> Playlist { get; } = new();
     public event Action<MusicTrack?>? TrackChanged;
     public event Action<bool>? PlaybackStateChanged;
 
@@ -61,305 +45,255 @@ public partial class AudioPlayerService : ObservableObject
     {
         _apiService = apiService;
         _dbService = dbService;
-
-        _timer.Interval = TimeSpan.FromMilliseconds(200);
         _timer.Tick += OnTimerTick;
-
-        LogService.Log("AudioPlayerService (NAudio) initialized.");
+        Playlist.CollectionChanged += (_, _) =>
+        {
+            PlayNextCommand.NotifyCanExecuteChanged();
+            PlayPreviousCommand.NotifyCanExecuteChanged();
+        };
     }
 
+    public void Notify(string message) => StatusMessage = message;
     partial void OnVolumeChanged(double value)
     {
-        if (_waveOut != null)
-        {
-            _waveOut.Volume = (float)Math.Clamp(value, 0.0, 1.0);
-        }
+        if (_waveOut != null) _waveOut.Volume = (float)Math.Clamp(value, 0, 1);
     }
 
-    public async Task PlayTrackAsync(MusicTrack track, List<MusicTrack>? playlist = null)
+    public void RestoreTrack(MusicTrack track, TimeSpan position)
     {
-        if (playlist != null && playlist.Count > 0)
-        {
-            Playlist = playlist.ToList();
-        }
-
-        if (CurrentTrack?.Id == track.Id && IsPlaying)
-        {
-            LogService.Log($"Track {track.Name} is already playing.");
-            return;
-        }
-
-        IsLoading = true;
+        if (_disposed || CurrentTrack != null || IsLoading) return;
         CurrentTrack = track;
-        TrackChanged?.Invoke(track);
+        CurrentLyrics = LyricParser.Parse(track.NameLyric);
+        CurrentPosition = position;
+        UpdateLyricIndex(position);
+        Playlist.Add(track);
+        StatusMessage = "已恢复上次歌曲，点击播放继续";
+    }
 
-        LogService.Log($"Preparing to play track: {track.Name} - {track.Artist} (ID: {track.Id})");
-
-        // Record history & stats
-        _ = _dbService.RecordPlayHistoryAsync(track.Id);
-        _ = _apiService.RecordPlayCountAsync(track.Id);
-        _ = _dbService.SaveLastPlayedStateAsync(track.Id, TimeSpan.Zero);
-
-        // Parse lyrics
+    public async Task PlayTrackAsync(MusicTrack track, List<MusicTrack>? playlist = null, bool restart = false)
+    {
+        if (_disposed) return;
+        if (playlist is { Count: > 0 })
+        {
+            Playlist.Clear();
+            foreach (var item in playlist) Playlist.Add(item);
+        }
+        if (!restart && CurrentTrack?.Id == track.Id && IsPlaying) return;
+        var resume = !restart && CurrentTrack?.Id == track.Id ? CurrentPosition : TimeSpan.Zero;
+        var version = ++_version;
+        _loadCancellation?.Cancel();
+        var cancellation = new CancellationTokenSource();
+        _loadCancellation = cancellation;
+        var token = cancellation.Token;
+        StopPlayback();
+        CurrentTrack = track;
+        CurrentPosition = TimeSpan.Zero;
+        TotalDuration = TimeSpan.Zero;
         CurrentLyrics = LyricParser.Parse(track.NameLyric);
         CurrentLyricIndex = -1;
-        LogService.Log($"Parsed {CurrentLyrics.Count} lyric lines.");
-
-        // Check or download audio
-        string? audioPath = await _apiService.DownloadOrGetAudioAsync(track);
-
-        string targetSource;
-        if (!string.IsNullOrEmpty(audioPath) && File.Exists(audioPath))
-        {
-            targetSource = audioPath;
-            LogService.Log($"Using downloaded local MP3 file: {audioPath}");
-        }
-        else
-        {
-            targetSource = track.FullAudioUrl;
-            LogService.Log($"Using online streaming URL: {targetSource}");
-        }
-
-        // Cache cover in background
-        _ = _apiService.CacheCoverImageAsync(track);
-
-        StopPlayback();
-
+        IsLoading = true;
+        StatusMessage = $"正在加载 · {track.Name}";
+        TrackChanged?.Invoke(track);
         try
         {
+            var path = await _apiService.DownloadOrGetAudioAsync(track, cancellationToken: token);
+            if (version != _version || token.IsCancellationRequested) return;
+            if (string.IsNullOrEmpty(path)) throw new IOException("歌曲没有可用的音频地址");
+            // Audio decoding / initialization can block; prepare off the UI thread, then publish only if still current.
+            var reader = await Task.Run<WaveStream>(() => new AudioFileReader(path), token);
+            if (version != _version || token.IsCancellationRequested) { reader.Dispose(); return; }
+            _audioReader = reader;
             _waveOut = new WaveOutEvent();
-
-            if (File.Exists(targetSource))
-            {
-                _audioReader = new AudioFileReader(targetSource);
-            }
-            else
-            {
-                _audioReader = new MediaFoundationReader(targetSource);
-            }
-
-            _waveOut.Init(_audioReader);
-            _waveOut.Volume = (float)Math.Clamp(Volume, 0.0, 1.0);
+            _waveOut.Init(reader);
+            _waveOut.Volume = (float)Math.Clamp(Volume, 0, 1);
             _waveOut.PlaybackStopped += OnPlaybackStopped;
-
-            TotalDuration = _audioReader.TotalTime;
+            TotalDuration = reader.TotalTime;
+            if (resume < TotalDuration) reader.CurrentTime = resume;
+            CurrentPosition = reader.CurrentTime;
             _waveOut.Play();
-            IsPlaying = true;
-            _timer.Start();
-
-            PlaybackStateChanged?.Invoke(true);
-            LogService.Log($"Playback started successfully. Total duration: {TotalDuration:mm\\:ss}");
+            SetPlaying(true);
+            _lastSavedSecond = -1;
+            StatusMessage = $"正在播放 · {track.Name}";
+            await SavePlaybackAsync(track, version);
+            if (version == _version) _ = _apiService.CacheCoverImageAsync(track);
         }
+        catch (OperationCanceledException) { }
         catch (Exception ex)
         {
-            LogService.Log($"NAudio playback error on primary source: {ex.Message}");
-
-            // Fallback: If streaming failed, force download to disk cache and attempt playing local file
-            if (!File.Exists(targetSource))
-            {
-                LogService.Log("Attempting emergency download to local disk cache...");
-                var cachedPath = await _apiService.DownloadOrGetAudioAsync(track);
-                if (!string.IsNullOrEmpty(cachedPath) && File.Exists(cachedPath))
-                {
-                    try
-                    {
-                        StopPlayback();
-                        _waveOut = new WaveOutEvent();
-                        _audioReader = new AudioFileReader(cachedPath);
-                        _waveOut.Init(_audioReader);
-                        _waveOut.Volume = (float)Math.Clamp(Volume, 0.0, 1.0);
-                        _waveOut.PlaybackStopped += OnPlaybackStopped;
-
-                        TotalDuration = _audioReader.TotalTime;
-                        _waveOut.Play();
-                        IsPlaying = true;
-                        _timer.Start();
-                        PlaybackStateChanged?.Invoke(true);
-                        LogService.Log($"Emergency downloaded file playback succeeded: {cachedPath}");
-                    }
-                    catch (Exception fallbackEx)
-                    {
-                        LogService.Log($"Fallback playback error: {fallbackEx.Message}");
-                    }
-                }
-            }
+            if (version != _version) return;
+            StopPlayback();
+            StatusMessage = "播放失败，请重试或检查网络 / 音频设备";
+            LogService.Log($"PlayTrack: {ex}");
         }
         finally
         {
-            IsLoading = false;
+            if (version == _version) { IsLoading = false; OnPropertyChanged(nameof(CanSeek)); }
+            if (ReferenceEquals(_loadCancellation, cancellation)) _loadCancellation = null;
+            cancellation.Dispose();
         }
     }
 
+    private async Task SavePlaybackAsync(MusicTrack track, int version)
+    {
+        try
+        {
+            if (version != _version) return;
+            await _dbService.RecordPlayHistoryAsync(track.Id);
+            if (version != _version || _disposed) return;
+            await PersistPositionAsync();
+            // Preserve existing production statistics endpoint; never used by offline verification.
+            if (version == _version && !_disposed) _ = _apiService.RecordPlayCountAsync(track.Id);
+        }
+        catch (Exception ex) { LogService.Log($"Save playback state: {ex.Message}"); }
+    }
+
+    private bool CanTogglePlay() => !_disposed && CurrentTrack != null && !IsLoading;
+    [RelayCommand(CanExecute = nameof(CanTogglePlay))]
     public void TogglePlay()
     {
-        if (CurrentTrack == null) return;
-
-        if (IsPlaying)
+        if (!CanTogglePlay()) return;
+        try
         {
-            _waveOut?.Pause();
-            IsPlaying = false;
-            _timer.Stop();
-            LogService.Log("Playback paused.");
-        }
-        else
-        {
-            if (_waveOut == null && CurrentTrack != null)
+            if (_waveOut == null) { _ = PlayTrackAsync(CurrentTrack!); return; }
+            if (IsPlaying) { _waveOut.Pause(); SetPlaying(false); StatusMessage = "已暂停"; }
+            else
             {
-                _ = PlayTrackAsync(CurrentTrack);
-                return;
+                if (CurrentPosition >= TotalDuration) Seek(TimeSpan.Zero);
+                _waveOut.Play(); SetPlaying(true); StatusMessage = $"正在播放 · {CurrentTrack!.Name}";
             }
-            _waveOut?.Play();
-            IsPlaying = true;
-            _timer.Start();
-            LogService.Log("Playback resumed.");
         }
-        PlaybackStateChanged?.Invoke(IsPlaying);
+        catch (Exception ex) { StopPlayback(); Notify("播放失败，请检查音频设备后重试"); LogService.Log(ex.ToString()); }
     }
 
     public void Seek(TimeSpan position)
     {
-        if (_audioReader != null && _audioReader.TotalTime > TimeSpan.Zero)
+        if (_disposed) return;
+        try
         {
-            var clamped = position < TimeSpan.Zero ? TimeSpan.Zero : (position > _audioReader.TotalTime ? _audioReader.TotalTime : position);
-            _audioReader.CurrentTime = clamped;
-            CurrentPosition = clamped;
-            UpdateLyricIndex(clamped);
-            LogService.Log($"Seeked to: {clamped:mm\\:ss}");
-
-            if (CurrentTrack != null)
+            if (_audioReader != null && !IsLoading)
             {
-                _ = _dbService.SaveLastPlayedStateAsync(CurrentTrack.Id, CurrentPosition);
+                var clamped = TimeSpan.FromSeconds(Math.Clamp(position.TotalSeconds, 0, _audioReader.TotalTime.TotalSeconds));
+                _audioReader.CurrentTime = clamped;
+                CurrentPosition = clamped;
+                UpdateLyricIndex(clamped);
+                _ = PersistPositionAsync();
             }
         }
-        else if (CurrentTrack != null)
-        {
-            CurrentPosition = position;
-        }
+        catch (Exception ex) { Notify("无法定位到此处，请稍后重试"); LogService.Log(ex.ToString()); }
     }
 
-    [RelayCommand]
-    public async Task PlayNextAsync()
+    private bool CanAdvance() => !_disposed && CurrentTrack != null && Playlist.Count > 0;
+
+    [RelayCommand(AllowConcurrentExecutions = true, CanExecute = nameof(CanAdvance))]
+    public Task PlayNextAsync() => AdvanceAsync(false);
+    private async Task AdvanceAsync(bool naturalEnd)
     {
-        if (Playlist.Count == 0 || CurrentTrack == null) return;
-
-        int currentIndex = Playlist.FindIndex(t => t.Id == CurrentTrack.Id);
-        int nextIndex = 0;
-
-        switch (Mode)
+        if (_disposed || Playlist.Count == 0 || CurrentTrack == null) return;
+        int index = Playlist.ToList().FindIndex(t => t.Id == CurrentTrack.Id);
+        if (naturalEnd && Mode == PlaybackMode.RepeatOne)
         {
-            case PlaybackMode.Shuffle:
-                var rand = new Random();
-                nextIndex = rand.Next(0, Playlist.Count);
-                break;
-            case PlaybackMode.RepeatOne:
-                Seek(TimeSpan.Zero);
-                _waveOut?.Play();
-                IsPlaying = true;
-                return;
-            case PlaybackMode.Sequential:
-            case PlaybackMode.RepeatAll:
-            default:
-                nextIndex = (currentIndex + 1) % Playlist.Count;
-                break;
+            Seek(TimeSpan.Zero);
+            TogglePlay();
+            return;
         }
-
-        if (nextIndex >= 0 && nextIndex < Playlist.Count)
-        {
-            await PlayTrackAsync(Playlist[nextIndex]);
-        }
+        if (naturalEnd && Mode == PlaybackMode.Sequential && index >= Playlist.Count - 1)
+        { Notify("队列已播放完毕"); return; }
+        int next = (index + 1) % Playlist.Count;
+        if (Mode == PlaybackMode.Shuffle && Playlist.Count > 1)
+            next = (Math.Max(index, 0) + Random.Shared.Next(1, Playlist.Count)) % Playlist.Count;
+        await PlayTrackAsync(Playlist[next], restart: true);
     }
 
-    [RelayCommand]
+    [RelayCommand(AllowConcurrentExecutions = true, CanExecute = nameof(CanAdvance))]
     public async Task PlayPreviousAsync()
     {
-        if (Playlist.Count == 0 || CurrentTrack == null) return;
-
-        int currentIndex = Playlist.FindIndex(t => t.Id == CurrentTrack.Id);
-        int prevIndex = (currentIndex - 1 + Playlist.Count) % Playlist.Count;
-
-        if (prevIndex >= 0 && prevIndex < Playlist.Count)
-        {
-            await PlayTrackAsync(Playlist[prevIndex]);
-        }
+        if (_disposed || Playlist.Count == 0 || CurrentTrack == null) return;
+        int index = Playlist.ToList().FindIndex(t => t.Id == CurrentTrack.Id);
+        await PlayTrackAsync(Playlist[(index - 1 + Playlist.Count) % Playlist.Count], restart: true);
     }
 
+    private void SetPlaying(bool playing)
+    {
+        IsPlaying = playing;
+        if (playing) _timer.Start(); else _timer.Stop();
+        PlaybackStateChanged?.Invoke(playing);
+    }
     private void StopPlayback()
     {
-        _timer.Stop();
+        SetPlaying(false);
         if (_waveOut != null)
         {
             _waveOut.PlaybackStopped -= OnPlaybackStopped;
-            _waveOut.Stop();
-            _waveOut.Dispose();
-            _waveOut = null;
+            _waveOut.Stop(); _waveOut.Dispose(); _waveOut = null;
         }
-        if (_audioReader != null)
-        {
-            _audioReader.Dispose();
-            _audioReader = null;
-        }
+        _audioReader?.Dispose(); _audioReader = null;
+        OnPropertyChanged(nameof(CanSeek));
     }
-
     private async void OnPlaybackStopped(object? sender, StoppedEventArgs e)
     {
-        if (e.Exception != null)
+        // NAudio callbacks may originate off the dispatcher. Ignore stale device callbacks after a switch.
+        await _timer.Dispatcher.InvokeAsync(async () =>
         {
-            LogService.Log($"NAudio PlaybackStopped error: {e.Exception.Message}");
-        }
-
-        IsPlaying = false;
-        _timer.Stop();
-
-        if (Mode == PlaybackMode.RepeatOne && CurrentTrack != null)
-        {
-            Seek(TimeSpan.Zero);
-            _waveOut?.Play();
-            IsPlaying = true;
-            _timer.Start();
-        }
-        else if (CurrentPosition >= TotalDuration - TimeSpan.FromSeconds(1))
-        {
-            LogService.Log("Track reached end. Playing next track...");
-            await PlayNextAsync();
-        }
+            if (!ReferenceEquals(sender, _waveOut) || _disposed) return;
+            try
+            {
+                SetPlaying(false);
+                if (e.Exception != null) { Notify("播放中断，请检查音频设备后重试"); LogService.Log(e.Exception.ToString()); return; }
+                if (_audioReader != null) CurrentPosition = _audioReader.CurrentTime;
+                if (TotalDuration > TimeSpan.Zero && CurrentPosition >= TotalDuration - TimeSpan.FromMilliseconds(500))
+                    await AdvanceAsync(true);
+            }
+            catch (Exception ex) { Notify("自动切歌失败，请手动重试"); LogService.Log(ex.ToString()); }
+        });
     }
-
     private void OnTimerTick(object? sender, EventArgs e)
     {
-        if (_audioReader != null)
+        if (_audioReader == null) return;
+        CurrentPosition = _audioReader.CurrentTime;
+        UpdateLyricIndex(CurrentPosition);
+        int second = (int)CurrentPosition.TotalSeconds;
+        if (second % 5 == 0 && second != _lastSavedSecond)
+        { _lastSavedSecond = second; _ = PersistPositionAsync(); }
+    }
+    private Task PersistPositionAsync()
+    {
+        if (CurrentTrack == null) return _pendingPositionSave;
+        // Snapshot on the dispatcher, serialize writes, and run SQLite work off the UI thread.
+        var trackId = CurrentTrack.Id;
+        var position = CurrentPosition;
+        var previousSave = _pendingPositionSave;
+        _pendingPositionSave = Task.Run(async () =>
         {
-            CurrentPosition = _audioReader.CurrentTime;
-            TotalDuration = _audioReader.TotalTime;
-            UpdateLyricIndex(CurrentPosition);
-
-            if (CurrentTrack != null && Math.Abs((int)CurrentPosition.TotalSeconds % 5) == 0)
+            try
             {
-                _ = _dbService.SaveLastPlayedStateAsync(CurrentTrack.Id, CurrentPosition);
+                await previousSave.ConfigureAwait(false);
+                await _dbService.SaveLastPlayedStateAsync(trackId, position).ConfigureAwait(false);
             }
-        }
+            catch (Exception ex) { LogService.Log($"Save position: {ex.Message}"); }
+        });
+        return _pendingPositionSave;
     }
 
+    public Task FlushPositionAsync() => _pendingPositionSave;
     private void UpdateLyricIndex(TimeSpan position)
     {
-        if (CurrentLyrics == null || CurrentLyrics.Count == 0)
-        {
-            CurrentLyricIndex = -1;
-            return;
-        }
-
         int index = -1;
-        for (int i = 0; i < CurrentLyrics.Count; i++)
-        {
-            if (position >= CurrentLyrics[i].TimeSpan)
-            {
-                index = i;
-            }
-            else
-            {
-                break;
-            }
-        }
-
+        for (int i = 0; i < CurrentLyrics.Count && position >= CurrentLyrics[i].TimeSpan; i++) index = i;
         CurrentLyricIndex = index;
+    }
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        ++_version;
+        _loadCancellation?.Cancel();
+        if (_audioReader != null) CurrentPosition = _audioReader.CurrentTime;
+        StopPlayback();
+        _timer.Tick -= OnTimerTick;
+        IsLoading = false;
+        TogglePlayCommand.NotifyCanExecuteChanged();
+        PlayNextCommand.NotifyCanExecuteChanged();
+        PlayPreviousCommand.NotifyCanExecuteChanged();
+        _ = PersistPositionAsync(); // The normal window exit awaits FlushPositionAsync before shutdown.
     }
 }

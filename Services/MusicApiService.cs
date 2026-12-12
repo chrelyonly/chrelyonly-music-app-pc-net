@@ -6,10 +6,19 @@ using chrelyonly_music_app_pc_net.Models;
 
 namespace chrelyonly_music_app_pc_net.Services;
 
-public class MusicApiService
+public class MusicApiService : IDisposable
 {
     private readonly HttpClient _httpClient;
     private readonly DatabaseService _dbService;
+    private bool _disposed;
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        _httpClient.Dispose();
+        // Do not dispose _downloadLock while cancelled/in-flight downloads can still release it.
+    }
 
     public MusicApiService(DatabaseService dbService)
     {
@@ -28,7 +37,7 @@ public class MusicApiService
         var url = $"https://api.chrelyonly.cn/api/music-api/musicMmList?musicName={Uri.EscapeDataString(keyword)}";
         try
         {
-            var response = await _httpClient.GetAsync(url);
+            using var response = await _httpClient.GetAsync(url);
             response.EnsureSuccessStatusCode();
 
             var json = await response.Content.ReadAsStringAsync();
@@ -68,13 +77,14 @@ public class MusicApiService
                     }
                 }
             }
+            else throw new InvalidDataException("搜索返回的数据格式不正确");
 
             return tracks;
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"SearchMusicAsync Error: {ex.Message}");
-            return new List<MusicTrack>();
+            LogService.Log($"SearchMusicAsync: {ex}");
+            throw;
         }
     }
 
@@ -83,8 +93,8 @@ public class MusicApiService
         try
         {
             var url = "https://music-app.chrelyonly.cn/api/music-app/song/play";
-            var content = new StringContent(JsonSerializer.Serialize(new { id }), System.Text.Encoding.UTF8, "application/json");
-            await _httpClient.PostAsync(url, content);
+            using var content = new StringContent(JsonSerializer.Serialize(new { id }), System.Text.Encoding.UTF8, "application/json");
+            using var response = await _httpClient.PostAsync(url, content);
         }
         catch (Exception ex)
         {
@@ -92,60 +102,59 @@ public class MusicApiService
         }
     }
 
-    public async Task<string?> DownloadOrGetAudioAsync(MusicTrack track, IProgress<double>? progress = null)
+    private readonly SemaphoreSlim _downloadLock = new(1, 1);
+
+    public async Task<string?> DownloadOrGetAudioAsync(MusicTrack track, IProgress<double>? progress = null,
+        CancellationToken cancellationToken = default)
     {
-        if (track.IsDownloaded && !string.IsNullOrEmpty(track.LocalAudioPath) && File.Exists(track.LocalAudioPath))
-        {
-            return track.LocalAudioPath;
-        }
-
-        var fullUrl = track.FullAudioUrl;
-        if (string.IsNullOrEmpty(fullUrl)) return null;
-
+        await _downloadLock.WaitAsync(cancellationToken);
+        string? temporaryPath = null;
         try
         {
-            var folder = _dbService.GetDataFolder();
-            var fileName = $"{track.Id}_{track.Hash}.mp3";
-            var targetPath = Path.Combine(folder, fileName);
-
-            if (File.Exists(targetPath) && new FileInfo(targetPath).Length > 0)
+            if (track.IsDownloaded) { progress?.Report(100); return track.LocalAudioPath; }
+            if (string.IsNullOrWhiteSpace(track.FullAudioUrl)) throw new IOException("没有可用的音频地址");
+            var fileName = string.Concat($"{track.Id}_{track.Hash}".Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
+            var targetPath = Path.Combine(_dbService.GetDataFolder(), fileName + ".mp3");
+            if (!File.Exists(targetPath) || new FileInfo(targetPath).Length == 0)
             {
-                track.LocalAudioPath = targetPath;
-                track.DownloadedAt = DateTime.Now;
-                await _dbService.SaveTrackAsync(track);
-                return targetPath;
-            }
-
-            using var response = await _httpClient.GetAsync(fullUrl, HttpCompletionOption.ResponseHeadersRead);
-            response.EnsureSuccessStatusCode();
-
-            var totalBytes = response.Content.Headers.ContentLength ?? -1L;
-            using var stream = await response.Content.ReadAsStreamAsync();
-            using var fileStream = new FileStream(targetPath, FileMode.Create, FileAccess.Write, FileShare.None, 8192, true);
-
-            var buffer = new byte[8192];
-            long totalRead = 0;
-            int bytesRead;
-            while ((bytesRead = await stream.ReadAsync(buffer, 0, buffer.Length)) > 0)
-            {
-                await fileStream.WriteAsync(buffer, 0, bytesRead);
-                totalRead += bytesRead;
-                if (totalBytes > 0 && progress != null)
+                temporaryPath = targetPath + "." + Guid.NewGuid().ToString("N") + ".part";
+                using var response = await _httpClient.GetAsync(track.FullAudioUrl, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+                response.EnsureSuccessStatusCode();
+                var totalBytes = response.Content.Headers.ContentLength;
+                await using (var source = await response.Content.ReadAsStreamAsync(cancellationToken))
+                await using (var destination = new FileStream(temporaryPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, true))
                 {
-                    progress.Report((double)totalRead / totalBytes * 100);
+                    var buffer = new byte[81920];
+                    long totalRead = 0;
+                    int read;
+                    while ((read = await source.ReadAsync(buffer, cancellationToken)) > 0)
+                    {
+                        await destination.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
+                        totalRead += read;
+                        if (totalBytes > 0) progress?.Report(100.0 * totalRead / totalBytes.Value);
+                    }
+                    if (totalRead == 0 || (totalBytes.HasValue && totalRead != totalBytes.Value))
+                        throw new IOException("下载不完整，请重试");
+                    await destination.FlushAsync(cancellationToken);
                 }
+                cancellationToken.ThrowIfCancellationRequested();
+                File.Move(temporaryPath, targetPath, true);
+                temporaryPath = null;
             }
-
             track.LocalAudioPath = targetPath;
             track.DownloadedAt = DateTime.Now;
             await _dbService.SaveTrackAsync(track);
-
+            progress?.Report(100);
             return targetPath;
         }
-        catch (Exception ex)
+        finally
         {
-            System.Diagnostics.Debug.WriteLine($"DownloadOrGetAudioAsync Error: {ex.Message}");
-            return null;
+            if (temporaryPath != null)
+            {
+                try { File.Delete(temporaryPath); }
+                catch (IOException ex) { LogService.Log($"Clean temporary audio: {ex.Message}"); }
+            }
+            _downloadLock.Release();
         }
     }
 

@@ -9,6 +9,8 @@ namespace chrelyonly_music_app_pc_net;
 public partial class MainWindow : Window
 {
     private TrayIconService? _trayIconService;
+    private bool _exitStarted;
+    private bool _exitReady;
 
     public MainWindow()
     {
@@ -27,7 +29,42 @@ public partial class MainWindow : Window
     protected override void OnClosing(CancelEventArgs e)
     {
         base.OnClosing(e);
-        _trayIconService?.Dispose();
+        if (_exitReady)
+        {
+            _trayIconService?.Dispose();
+            return;
+        }
+
+        // Keep the dispatcher alive while saving; repeated close requests share this exit.
+        e.Cancel = true;
+        if (_exitStarted) return;
+        _exitStarted = true;
+        IsEnabled = false;
+        if (DataContext is MainViewModel vm) vm.Player.Dispose(); // Stop audio synchronously.
+        Dispatcher.BeginInvoke(new Action(async () => await FinishExitAsync()));
+    }
+
+    private async Task FinishExitAsync()
+    {
+        try
+        {
+            if (DataContext is MainViewModel vm)
+            {
+                vm.ApiService.Dispose();
+                await vm.Player.FlushPositionAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            LogService.Log($"Exit cleanup: {ex}");
+        }
+        finally
+        {
+            _exitReady = true;
+            _trayIconService?.Dispose();
+            Close();
+            System.Windows.Application.Current.Shutdown();
+        }
     }
 
     private void WindowHeader_MouseDown(object sender, MouseButtonEventArgs e)
@@ -40,7 +77,7 @@ public partial class MainWindow : Window
 
     private void BtnMinimize_Click(object sender, RoutedEventArgs e)
     {
-        _trayIconService?.MinimizeToTray();
+        WindowState = WindowState.Minimized;
     }
 
     private void BtnMaximize_Click(object sender, RoutedEventArgs e)
@@ -55,65 +92,28 @@ public partial class MainWindow : Window
 
     private void NavSearch_Click(object sender, RoutedEventArgs e)
     {
-        ViewSearch.Visibility = Visibility.Visible;
-        ViewLibrary.Visibility = Visibility.Collapsed;
-        ViewLyric.Visibility = Visibility.Collapsed;
-
-        if (DataContext is MainViewModel vm)
-        {
-            vm.Navigate(NavigationPage.Search);
-        }
+        if (DataContext is MainViewModel vm) vm.Navigate(NavigationPage.Search);
     }
 
     private void NavLibrary_Click(object sender, RoutedEventArgs e)
     {
-        ViewSearch.Visibility = Visibility.Collapsed;
-        ViewLibrary.Visibility = Visibility.Visible;
-        ViewLyric.Visibility = Visibility.Collapsed;
-
-        if (DataContext is MainViewModel vm)
-        {
-            vm.Navigate(NavigationPage.Library);
-        }
+        if (DataContext is MainViewModel vm) vm.Navigate(NavigationPage.Library);
     }
 
     private void NavLyric_Click(object sender, RoutedEventArgs e)
     {
-        ViewSearch.Visibility = Visibility.Collapsed;
-        ViewLibrary.Visibility = Visibility.Collapsed;
-        ViewLyric.Visibility = Visibility.Visible;
-
-        if (DataContext is MainViewModel vm)
-        {
-            vm.Navigate(NavigationPage.Lyric);
-        }
+        if (DataContext is MainViewModel vm) vm.Navigate(NavigationPage.Lyric);
     }
 
     private void TrackInfo_MouseDown(object sender, MouseButtonEventArgs e)
     {
-        ViewSearch.Visibility = Visibility.Collapsed;
-        ViewLibrary.Visibility = Visibility.Collapsed;
-        ViewLyric.Visibility = Visibility.Visible;
-
-        if (DataContext is MainViewModel vm)
-        {
-            vm.Navigate(NavigationPage.Lyric);
-        }
+        if (DataContext is MainViewModel vm) vm.Navigate(NavigationPage.Lyric);
     }
 
     private void BtnLyricToggle_Click(object sender, RoutedEventArgs e)
     {
-        if (ViewLyric.Visibility == Visibility.Visible)
-        {
-            ViewSearch.Visibility = Visibility.Visible;
-            ViewLyric.Visibility = Visibility.Collapsed;
-        }
-        else
-        {
-            ViewSearch.Visibility = Visibility.Collapsed;
-            ViewLibrary.Visibility = Visibility.Collapsed;
-            ViewLyric.Visibility = Visibility.Visible;
-        }
+        if (DataContext is MainViewModel vm)
+            vm.Navigate(vm.CurrentPage == NavigationPage.Lyric ? NavigationPage.Search : NavigationPage.Lyric);
     }
 
     private void ProgressSlider_PreviewMouseDown(object sender, MouseButtonEventArgs e)

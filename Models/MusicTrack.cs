@@ -1,82 +1,73 @@
 using System.Text.Json.Serialization;
+using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace chrelyonly_music_app_pc_net.Models;
 
-public class MusicTrack
+public partial class MusicTrack : ObservableObject
 {
-    [JsonPropertyName("id")]
-    public string Id { get; set; } = string.Empty;
+    [ObservableProperty]
+    [property: JsonPropertyName("id")]
+    private string _id = string.Empty;
+    [ObservableProperty]
+    [property: JsonPropertyName("name")]
+    private string _name = string.Empty;
+    [ObservableProperty]
+    [property: JsonPropertyName("artist")]
+    private string _artist = string.Empty;
+    [ObservableProperty]
+    [property: JsonPropertyName("nameLyric")]
+    private string _nameLyric = string.Empty;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(FullAudioUrl))]
+    [property: JsonPropertyName("fileUrl")]
+    private string _fileUrl = string.Empty;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(FullCoverUrl)), NotifyPropertyChangedFor(nameof(CoverSource))]
+    [property: JsonPropertyName("coverUrl")]
+    private string _coverUrl = string.Empty;
+    [ObservableProperty]
+    [property: JsonPropertyName("hash")]
+    private string _hash = string.Empty;
+    [ObservableProperty]
+    [property: JsonPropertyName("playCount")]
+    private int _playCount;
+    [ObservableProperty]
+    [property: JsonPropertyName("des")]
+    private string _des = string.Empty;
 
-    [JsonPropertyName("name")]
-    public string Name { get; set; } = string.Empty;
+    public string FullAudioUrl => ExpandUrl(FileUrl);
+    public string FullCoverUrl => ExpandUrl(CoverUrl);
+    [JsonIgnore]
+    public string CoverSource => System.IO.File.Exists(LocalCoverPath) ? LocalCoverPath! :
+        string.IsNullOrWhiteSpace(FullCoverUrl) ? "/Assets/logo.jpg" : FullCoverUrl;
 
-    [JsonPropertyName("artist")]
-    public string Artist { get; set; } = string.Empty;
-
-    [JsonPropertyName("nameLyric")]
-    public string NameLyric { get; set; } = string.Empty;
-
-    [JsonPropertyName("fileUrl")]
-    public string FileUrl { get; set; } = string.Empty;
-
-    [JsonPropertyName("coverUrl")]
-    public string CoverUrl { get; set; } = string.Empty;
-
-    [JsonPropertyName("hash")]
-    public string Hash { get; set; } = string.Empty;
-
-    [JsonPropertyName("playCount")]
-    public int PlayCount { get; set; }
-
-    [JsonPropertyName("des")]
-    public string Des { get; set; } = string.Empty;
-
-    public string FullAudioUrl
+    private static string ExpandUrl(string value)
     {
-        get
-        {
-            if (string.IsNullOrEmpty(FileUrl)) return string.Empty;
-            string rawUrl = FileUrl.StartsWith("http://") || FileUrl.StartsWith("https://")
-                ? FileUrl
-                : $"https://music-app.chrelyonly.cn{FileUrl}";
-
-            try
-            {
-                return new Uri(rawUrl).AbsoluteUri;
-            }
-            catch
-            {
-                return rawUrl;
-            }
-        }
+        if (string.IsNullOrWhiteSpace(value)) return string.Empty;
+        var raw = value.StartsWith("http://") || value.StartsWith("https://")
+            ? value : $"https://music-app.chrelyonly.cn{value}";
+        return Uri.TryCreate(raw, UriKind.Absolute, out var uri) ? uri.AbsoluteUri : raw;
     }
 
-    public string FullCoverUrl
-    {
-        get
-        {
-            if (string.IsNullOrEmpty(CoverUrl)) return string.Empty;
-            string rawUrl = CoverUrl.StartsWith("http://") || CoverUrl.StartsWith("https://")
-                ? CoverUrl
-                : $"https://music-app.chrelyonly.cn{CoverUrl}";
-
-            try
-            {
-                return new Uri(rawUrl).AbsoluteUri;
-            }
-            catch
-            {
-                return rawUrl;
-            }
-        }
-    }
-
-    public string? LocalAudioPath { get; set; }
-    public string? LocalCoverPath { get; set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsDownloaded))]
+    private string? _localAudioPath;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CoverSource))]
+    private string? _localCoverPath;
+    [JsonIgnore]
     public bool IsDownloaded => !string.IsNullOrEmpty(LocalAudioPath) && System.IO.File.Exists(LocalAudioPath);
-    public bool IsFavorite { get; set; }
-    public DateTime? DownloadedAt { get; set; }
-    public DateTime? LastPlayedAt { get; set; }
+    [ObservableProperty]
+    private bool _isFavorite;
+    [ObservableProperty]
+    private DateTime? _downloadedAt;
+    [ObservableProperty]
+    private DateTime? _lastPlayedAt;
+    [ObservableProperty]
+    [property: JsonIgnore]
+    private bool _isDownloading;
+    [ObservableProperty]
+    [property: JsonIgnore]
+    private double _downloadProgress;
+    [ObservableProperty]
+    [property: JsonIgnore]
+    private bool _isFavoriteBusy;
 }
 
 public class LyricLine

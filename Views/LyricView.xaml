@@ -15,7 +15,7 @@
         <!-- Left Column: Album Art & Track Details -->
         <StackPanel Grid.Column="0" VerticalAlignment="Center" HorizontalAlignment="Center">
             <Border Width="260" Height="260" CornerRadius="24" ClipToBounds="True" Background="#D9E2EC" Effect="{StaticResource GlassShadow}">
-                <Image Source="{Binding Player.CurrentTrack.FullCoverUrl}" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
+                <Image Source="{Binding Player.CurrentTrack.CoverSource}" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
             </Border>
 
             <TextBlock Text="{Binding Player.CurrentTrack.Name, FallbackValue='未播放歌曲'}"
