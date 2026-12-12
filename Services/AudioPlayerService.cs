@@ -37,6 +37,7 @@ public partial class AudioPlayerService : ObservableObject, IDisposable
     private bool _isLoading;
     [ObservableProperty] private string _statusMessage = "准备好，听一首喜欢的歌";
     public bool CanSeek => !IsLoading && _audioReader != null;
+    public bool IsScrubbing { get; set; }
     public ObservableCollection<MusicTrack> Playlist { get; } = new();
     public event Action<MusicTrack?>? TrackChanged;
     public event Action<bool>? PlaybackStateChanged;
@@ -249,9 +250,10 @@ public partial class AudioPlayerService : ObservableObject, IDisposable
     private void OnTimerTick(object? sender, EventArgs e)
     {
         if (_audioReader == null) return;
-        CurrentPosition = _audioReader.CurrentTime;
-        UpdateLyricIndex(CurrentPosition);
-        int second = (int)CurrentPosition.TotalSeconds;
+        var actualPosition = _audioReader.CurrentTime;
+        if (!IsScrubbing) CurrentPosition = actualPosition;
+        UpdateLyricIndex(actualPosition);
+        int second = (int)actualPosition.TotalSeconds;
         if (second % 5 == 0 && second != _lastSavedSecond)
         { _lastSavedSecond = second; _ = PersistPositionAsync(); }
     }

@@ -1,6 +1,11 @@
 ﻿using System.ComponentModel;
+using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
 using chrelyonly_music_app_pc_net.Services;
 using chrelyonly_music_app_pc_net.ViewModels;
 
@@ -67,11 +72,41 @@ public partial class MainWindow : Window
         }
     }
 
+    private bool _isScrubbing;
+
+    private void WindowFrame_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        var maximized = WindowState == WindowState.Maximized;
+        WindowFrame.CornerRadius = maximized ? new CornerRadius(0) : new CornerRadius(24);
+        if (WindowFrame.Child is FrameworkElement root) root.Clip = maximized ? null : new RectangleGeometry(new Rect(0, 0, WindowFrame.ActualWidth, WindowFrame.ActualHeight), 24, 24);
+        MaximizeGlyph.Text = maximized ? "❐" : "□";
+        MaximizeButton.ToolTip = maximized ? "还原" : "最大化";
+        UpdateDwmCorners();
+    }
+
+    private void UpdateDwmCorners()
+    {
+        try
+        {
+            int preference = WindowState == WindowState.Maximized ? 1 : 2;
+            DwmSetWindowAttribute(new WindowInteropHelper(this).Handle, 33, ref preference, sizeof(int));
+        }
+        catch { /* DWM corner preferences are optional on older Windows versions. */ }
+    }
+
+    [DllImport("dwmapi.dll", EntryPoint = "DwmSetWindowAttribute")]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int valueSize);
+
     private void WindowHeader_MouseDown(object sender, MouseButtonEventArgs e)
     {
-        if (e.LeftButton == MouseButtonState.Pressed)
+        if (e.ChangedButton == MouseButton.Left && e.ClickCount == 2)
         {
-            DragMove();
+            BtnMaximize_Click(sender, new RoutedEventArgs());
+            e.Handled = true;
+        }
+        else if (e.ChangedButton == MouseButton.Left && e.LeftButton == MouseButtonState.Pressed)
+        {
+            try { DragMove(); } catch (InvalidOperationException) { }
         }
     }
 
@@ -118,28 +153,39 @@ public partial class MainWindow : Window
 
     private void ProgressSlider_PreviewMouseDown(object sender, MouseButtonEventArgs e)
     {
-        if (sender is System.Windows.Controls.Slider slider && slider.ActualWidth > 0)
-        {
-            var point = e.GetPosition(slider);
-            var ratio = Math.Clamp(point.X / slider.ActualWidth, 0.0, 1.0);
-            var newValue = ratio * slider.Maximum;
-            slider.Value = newValue;
+        if (sender is not Slider slider || slider.ActualWidth <= 0) return;
+        _isScrubbing = true;
+        if (DataContext is MainViewModel vm) vm.Player.IsScrubbing = true;
+        var point = e.GetPosition(slider);
+        slider.Value = Math.Clamp(point.X / slider.ActualWidth, 0.0, 1.0) * slider.Maximum;
+    }
 
+    private void ProgressSlider_PreviewMouseUp(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is Slider slider && _isScrubbing && Mouse.Captured is not Thumb)
+        {
+            _isScrubbing = false;
             if (DataContext is MainViewModel vm)
             {
-                vm.Player.Seek(TimeSpan.FromSeconds(newValue));
+                vm.Player.Seek(TimeSpan.FromSeconds(slider.Value));
+                vm.Player.IsScrubbing = false;
             }
         }
     }
 
-    private void ProgressSlider_DragCompleted(object sender, System.Windows.Controls.Primitives.DragCompletedEventArgs e)
+    private void ProgressSlider_DragStarted(object sender, DragStartedEventArgs e)
     {
-        if (sender is System.Windows.Controls.Slider slider)
+        _isScrubbing = true;
+        if (DataContext is MainViewModel vm) vm.Player.IsScrubbing = true;
+    }
+
+    private void ProgressSlider_DragCompleted(object sender, DragCompletedEventArgs e)
+    {
+        _isScrubbing = false;
+        if (DataContext is MainViewModel vm && sender is Slider slider)
         {
-            if (DataContext is MainViewModel vm)
-            {
-                vm.Player.Seek(TimeSpan.FromSeconds(slider.Value));
-            }
+            vm.Player.Seek(TimeSpan.FromSeconds(slider.Value));
+            vm.Player.IsScrubbing = false;
         }
     }
 

@@ -21,6 +21,12 @@
                     <RadioButton Content="本地缓存" Style="{StaticResource GlassNavTabStyle}"
                                  IsChecked="{Binding SelectedTabIndex, Converter={StaticResource IndexEqualsConverter}, ConverterParameter=1, Mode=OneWay}"
                                  Click="TabDownloaded_Click"/>
+                    <Button Command="{Binding OpenCacheFolderCommand}" ToolTip="打开本地缓存文件夹"
+                            AutomationProperties.Name="打开本地缓存文件夹"
+                            Background="Transparent" BorderThickness="0" Padding="8,5" Margin="2,0,4,0" Cursor="Hand">
+                        <Path Data="M3,5 L9,5 L11,7 L19,7 L19,18 L3,18 Z M3,9 L19,9"
+                              Stroke="{StaticResource TextSecondaryBrush}" StrokeThickness="1.5" Stretch="Uniform" Width="16" Height="16"/>
+                    </Button>
                     <RadioButton Content="播放历史" Style="{StaticResource GlassNavTabStyle}"
                                  IsChecked="{Binding SelectedTabIndex, Converter={StaticResource IndexEqualsConverter}, ConverterParameter=2, Mode=OneWay}"
                                  Click="TabHistory_Click"/>

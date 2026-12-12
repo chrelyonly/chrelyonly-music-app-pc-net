@@ -46,38 +46,68 @@ public class TrayIconService
 
     private void InitializeContextMenu()
     {
-        var contextMenu = new ContextMenuStrip();
-
-        var headerItem = new ToolStripMenuItem("莓莓音乐修仙版") { Enabled = false };
+        var contextMenu = new ContextMenuStrip
+        {
+            Renderer = new StrawberryMenuRenderer(),
+            ShowImageMargin = true,
+            ShowCheckMargin = false,
+            Font = new Font("Segoe UI", 9.5f),
+            Padding = new Padding(5),
+            BackColor = Color.FromArgb(255, 255, 253, 251),
+            ForeColor = Color.FromArgb(255, 54, 47, 50)
+        };
+        var headerItem = new ToolStripMenuItem("莓莓音乐修仙版") { Enabled = false, Font = new Font("Segoe UI Semibold", 10f) };
         contextMenu.Items.Add(headerItem);
         contextMenu.Items.Add(new ToolStripSeparator());
-
-        var showItem = new ToolStripMenuItem("显示主界面", null, (s, e) => ShowMainWindow());
-        contextMenu.Items.Add(showItem);
-
-        var playPauseItem = new ToolStripMenuItem("⏯ 播放 / 暂停", null, (s, e) =>
-        {
-            _mainViewModel.Player.TogglePlay();
-        });
+        contextMenu.Items.Add(new ToolStripMenuItem("显示主界面", null, (_, _) => ShowMainWindow()) { Image = CreateMenuGlyph("▣") });
+        var playPauseItem = new ToolStripMenuItem("播放", null, (_, _) => _mainViewModel.Player.TogglePlay()) { Image = CreateMenuGlyph("▶") };
+        var previousItem = new ToolStripMenuItem("上一首", null, async (_, _) => await _mainViewModel.Player.PlayPreviousAsync()) { Image = CreateMenuGlyph("◀") };
+        var nextItem = new ToolStripMenuItem("下一首", null, async (_, _) => await _mainViewModel.Player.PlayNextAsync()) { Image = CreateMenuGlyph("▶") };
         contextMenu.Items.Add(playPauseItem);
-
-        var nextItem = new ToolStripMenuItem("⏭ 下一首", null, async (s, e) =>
-        {
-            await _mainViewModel.Player.PlayNextAsync();
-        });
+        contextMenu.Items.Add(previousItem);
         contextMenu.Items.Add(nextItem);
-
         contextMenu.Items.Add(new ToolStripSeparator());
-
-        var exitItem = new ToolStripMenuItem("✕ 退出程序", null, (s, e) =>
+        contextMenu.Items.Add(new ToolStripMenuItem("退出程序", null, (_, _) => _mainWindow.Close()) { Image = CreateMenuGlyph("×") });
+        contextMenu.Opening += (_, _) =>
         {
-            // Closing the real window runs its asynchronous save-and-dispose exit flow.
-            _mainWindow.Close();
-        });
-        contextMenu.Items.Add(exitItem);
-
+            playPauseItem.Text = _mainViewModel.Player.IsPlaying ? "暂停" : "播放";
+            previousItem.Enabled = _mainViewModel.Player.CurrentTrack != null && !_mainViewModel.Player.IsLoading;
+            nextItem.Enabled = _mainViewModel.Player.CurrentTrack != null && !_mainViewModel.Player.IsLoading;
+        };
         _notifyIcon.ContextMenuStrip = contextMenu;
     }
+
+    private static Bitmap CreateMenuGlyph(string glyph)
+    {
+        var bitmap = new Bitmap(18, 18);
+        using var graphics = Graphics.FromImage(bitmap);
+        graphics.Clear(Color.Transparent);
+        using var font = new System.Drawing.Font("Segoe UI", 10, System.Drawing.FontStyle.Bold, GraphicsUnit.Pixel);
+        using var brush = new SolidBrush(Color.FromArgb(255, 232, 91, 118));
+        graphics.DrawString(glyph, font, brush, 1, 1);
+        return bitmap;
+    }
+
+    private sealed class StrawberryMenuRenderer : ToolStripProfessionalRenderer
+    {
+        public StrawberryMenuRenderer() : base(new StrawberryColorTable()) { RoundedEdges = true; }
+        protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e)
+        {
+            using var pen = new Pen(Color.FromArgb(255, 239, 224, 224));
+            e.Graphics.DrawRectangle(pen, new Rectangle(0, 0, e.ToolStrip.Width - 1, e.ToolStrip.Height - 1));
+        }
+    }
+
+    private sealed class StrawberryColorTable : ProfessionalColorTable
+    {
+        public override Color ToolStripDropDownBackground => Color.FromArgb(255, 255, 253, 251);
+        public override Color MenuBorder => Color.FromArgb(255, 239, 224, 224);
+        public override Color MenuItemSelected => Color.FromArgb(255, 255, 236, 239);
+        public override Color MenuItemBorder => Color.FromArgb(255, 255, 236, 239);
+        public override Color SeparatorDark => Color.FromArgb(255, 239, 224, 224);
+        public override Color SeparatorLight => Color.FromArgb(255, 255, 255, 255);
+    }
+
 
     public void ShowMainWindow()
     {

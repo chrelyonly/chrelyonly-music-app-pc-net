@@ -108,20 +108,17 @@ public partial class LibraryViewModel : ObservableObject
     }
 
     [RelayCommand]
-    public async Task ToggleFavoriteAsync(MusicTrack? track)
+    private void OpenCacheFolder()
     {
-        if (track == null || track.IsFavoriteBusy) return;
-        track.IsFavoriteBusy = true;
         try
         {
-            var favorite = !track.IsFavorite;
-            await _dbService.UpdateTrackFavoriteAsync(track.Id, favorite);
-            track.IsFavorite = favorite;
-            if (_playerService.CurrentTrack?.Id == track.Id) _playerService.CurrentTrack.IsFavorite = favorite;
-            _playerService.Notify(favorite ? "已加入收藏" : "已取消收藏");
-            await RefreshLibraryAsync();
+            var folder = _dbService.GetDataFolder();
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(folder) { UseShellExecute = true });
         }
-        catch (Exception ex) { _playerService.Notify("收藏保存失败，请重试"); LogService.Log(ex.ToString()); }
-        finally { track.IsFavoriteBusy = false; }
+        catch (Exception ex)
+        {
+            _playerService.Notify("无法打开本地缓存目录");
+            LogService.Log($"Open cache folder: {ex}");
+        }
     }
 }

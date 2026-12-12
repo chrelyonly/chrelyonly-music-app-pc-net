@@ -28,14 +28,15 @@
     </Window.DataContext>
 
     <!-- Outer Window Container with Glass Rounded Border -->
-    <Border Background="{StaticResource GlassBackgroundBrush}"
-            CornerRadius="24"
-            BorderBrush="{StaticResource GlassCardBorderBrush}"
-            BorderThickness="1"
-            ClipToBounds="True">
-        <Grid>
-            <Grid Background="{StaticResource GlassBackgroundBrush}"/>
-
+    <Border x:Name="WindowFrame" Background="{StaticResource GlassBackgroundBrush}"
+            CornerRadius="24" BorderBrush="{StaticResource GlassCardBorderBrush}"
+            BorderThickness="1" ClipToBounds="True" SizeChanged="WindowFrame_SizeChanged">
+        <Grid ClipToBounds="True">
+            <Image x:Name="BackdropImage" Source="{Binding Player.CurrentTrack.CoverSource}"
+                   Stretch="UniformToFill" IsHitTestVisible="False" Opacity="0.24">
+                <Image.Effect><BlurEffect Radius="32" RenderingBias="Performance"/></Image.Effect>
+            </Image>
+            <Border Background="#DDF7F5F4" IsHitTestVisible="False"/>
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="64"/> <!-- Top Header Navigation -->
@@ -79,11 +80,15 @@
 
                         <!-- Windows Style Window Controls (Minimize, Close) -->
                         <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <Button Style="{StaticResource WinMinimizeButtonStyle}" Click="BtnMinimize_Click" ToolTip="最小化"/>
-                                <Button Content="□" Style="{StaticResource CircleButtonStyle}" Width="36" Height="32" Click="BtnMaximize_Click" ToolTip="最大化 / 还原"/>
-                                <Button Style="{StaticResource WinCloseButtonStyle}" Click="BtnClose_Click" ToolTip="关闭 (最小化到托盘)"/>
-                            </StackPanel>
+                            <Button Style="{StaticResource WindowControlButtonStyle}" Click="BtnMinimize_Click" ToolTip="最小化">
+                                <Path Data="M4,10 L12,10" Stroke="#FF51464A" StrokeThickness="1.4"/>
+                            </Button>
+                            <Button Style="{StaticResource WindowControlButtonStyle}" Click="BtnMaximize_Click" ToolTip="最大化" x:Name="MaximizeButton">
+                                <TextBlock x:Name="MaximizeGlyph" Text="□" FontSize="12" Foreground="#FF51464A"/>
+                            </Button>
+                            <Button Style="{StaticResource WindowControlButtonStyle}" Click="BtnClose_Click" ToolTip="关闭（最小化到托盘）">
+                                <Path Data="M5,5 L11,11 M11,5 L5,11" Stroke="#FF51464A" StrokeThickness="1.4"/>
+                            </Button>
                         </StackPanel>
                     </Grid>
                 </Border>
@@ -367,8 +372,10 @@
 
                             <Slider x:Name="ProgressSlider" Grid.Column="1" Style="{StaticResource ModernSliderStyle}" VerticalAlignment="Center"
                                     IsEnabled="{Binding Player.CanSeek}" Minimum="0" Maximum="{Binding Player.TotalDuration.TotalSeconds, Mode=OneWay}"
-                                    Value="{Binding Player.CurrentPosition, Converter={StaticResource DoubleToTimeSpanConverter}, Mode=TwoWay}"
+                                    Value="{Binding Player.CurrentPosition, Converter={StaticResource DoubleToTimeSpanConverter}, Mode=OneWay}"
                                     PreviewMouseDown="ProgressSlider_PreviewMouseDown"
+                                    PreviewMouseUp="ProgressSlider_PreviewMouseUp"
+                                    Thumb.DragStarted="ProgressSlider_DragStarted"
                                     Thumb.DragCompleted="ProgressSlider_DragCompleted"/>
 
                             <TextBlock Grid.Column="2" Text="{Binding Player.TotalDuration, Converter={StaticResource TimeSpanToStringConverter}}"
