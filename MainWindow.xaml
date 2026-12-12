@@ -75,6 +75,7 @@
                                 <RadioButton Content="搜索" Style="{StaticResource GlassNavTabStyle}" Click="NavSearch_Click" IsChecked="{Binding CurrentPage, Converter={StaticResource PageEqualsConverter}, ConverterParameter=Search, Mode=OneWay}"/>
                                 <RadioButton Content="音乐库" Style="{StaticResource GlassNavTabStyle}" Click="NavLibrary_Click" IsChecked="{Binding CurrentPage, Converter={StaticResource PageEqualsConverter}, ConverterParameter=Library, Mode=OneWay}"/>
                                 <RadioButton Content="歌词" Style="{StaticResource GlassNavTabStyle}" Click="NavLyric_Click" IsChecked="{Binding CurrentPage, Converter={StaticResource PageEqualsConverter}, ConverterParameter=Lyric, Mode=OneWay}"/>
+                                <RadioButton Content="我的" Style="{StaticResource GlassNavTabStyle}" Click="NavUser_Click" IsChecked="{Binding CurrentPage, Converter={StaticResource PageEqualsConverter}, ConverterParameter=User, Mode=OneWay}"/>
                             </StackPanel>
                         </Border>
 
@@ -107,6 +108,9 @@
                     <views:LyricView x:Name="ViewLyric" DataContext="{Binding}">
                         <views:LyricView.Style><Style TargetType="views:LyricView"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding DataContext.CurrentPage, RelativeSource={RelativeSource AncestorType=Window}}" Value="Lyric"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></views:LyricView.Style>
                     </views:LyricView>
+                    <views:UserView x:Name="ViewUser" DataContext="{Binding UserVM}">
+                        <views:UserView.Style><Style TargetType="views:UserView"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding DataContext.CurrentPage, RelativeSource={RelativeSource AncestorType=Window}}" Value="User"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></views:UserView.Style>
+                    </views:UserView>
 
                     <!-- Floating Playlist Queue Drawer / Popup Panel -->
                     <Border Width="360" HorizontalAlignment="Right" VerticalAlignment="Stretch" Margin="0,12,24,12"

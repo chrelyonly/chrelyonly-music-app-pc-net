@@ -12,7 +12,8 @@ public enum NavigationPage
 {
     Search,
     Library,
-    Lyric
+    Lyric,
+    User
 }
 
 public partial class MainViewModel : ObservableObject
@@ -23,6 +24,7 @@ public partial class MainViewModel : ObservableObject
 
     public SearchViewModel SearchVM { get; }
     public LibraryViewModel LibraryVM { get; }
+    public UserViewModel UserVM { get; }
 
     [ObservableProperty]
     private NavigationPage _currentPage = NavigationPage.Search;
@@ -50,6 +52,7 @@ public partial class MainViewModel : ObservableObject
 
         SearchVM = new SearchViewModel(ApiService, DbService, Player);
         LibraryVM = new LibraryViewModel(DbService, Player);
+        UserVM = new UserViewModel(DbService, new StrawberryAuthService());
 
         _ = RestoreLastPlayedTrackAsync();
     }

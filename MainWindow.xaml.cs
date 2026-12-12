@@ -56,6 +56,7 @@ public partial class MainWindow : Window
         {
             if (DataContext is MainViewModel vm)
             {
+                vm.UserVM.Dispose();
                 vm.ApiService.Dispose();
                 await vm.Player.FlushPositionAsync();
             }
@@ -140,6 +141,11 @@ public partial class MainWindow : Window
     private void NavLyric_Click(object sender, RoutedEventArgs e)
     {
         if (DataContext is MainViewModel vm) vm.Navigate(NavigationPage.Lyric);
+    }
+
+    private void NavUser_Click(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainViewModel vm) vm.Navigate(NavigationPage.User);
     }
 
     private void TrackInfo_MouseDown(object sender, MouseButtonEventArgs e)

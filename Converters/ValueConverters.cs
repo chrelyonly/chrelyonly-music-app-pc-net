@@ -6,6 +6,24 @@ using chrelyonly_music_app_pc_net.Services;
 
 namespace chrelyonly_music_app_pc_net.Converters;
 
+public class NullVisibilityConverter : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
+        => value is null ? Visibility.Visible : Visibility.Collapsed;
+
+    public object ConvertBack(object value, Type targetType, object? parameter, CultureInfo culture)
+        => System.Windows.Data.Binding.DoNothing;
+}
+
+public class NotNullVisibilityConverter : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
+        => value is null ? Visibility.Collapsed : Visibility.Visible;
+
+    public object ConvertBack(object value, Type targetType, object? parameter, CultureInfo culture)
+        => System.Windows.Data.Binding.DoNothing;
+}
+
 public class PageEqualsConverter : IValueConverter
 {
     public object Convert(object v, Type t, object p, CultureInfo c)

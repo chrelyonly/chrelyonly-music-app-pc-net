@@ -21,6 +21,8 @@
         <converters:PlayModeToToolTipConverter x:Key="PlayModeToToolTipConverter" />
         <converters:TrackToPlayingVisibilityConverter x:Key="TrackToPlayingVisibilityConverter" />
         <converters:TrackToPlayingBackgroundConverter x:Key="TrackToPlayingBackgroundConverter" />
+        <converters:NullVisibilityConverter x:Key="NullVisibilityConverter" />
+        <converters:NotNullVisibilityConverter x:Key="NotNullVisibilityConverter" />
         <BooleanToVisibilityConverter x:Key="BoolToVisConverter" />
 
         <!-- Cute Modern Strawberry Coral Pink Color Palette -->
