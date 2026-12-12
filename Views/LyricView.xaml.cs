@@ -21,12 +21,10 @@ public partial class LyricView : System.Windows.Controls.UserControl
             dep = System.Windows.Media.VisualTreeHelper.GetParent(dep);
         }
 
-        if (dep is ListBoxItem item && item.DataContext is LyricLine line)
+        if (dep is ListBoxItem item && item.DataContext is LyricLine line && DataContext is MainViewModel vm)
         {
-            if (DataContext is MainViewModel vm)
-            {
-                vm.Player.Seek(line.TimeSpan);
-            }
+            vm.Player.Seek(line.TimeSpan);
+            e.Handled = true;
         }
     }
 }

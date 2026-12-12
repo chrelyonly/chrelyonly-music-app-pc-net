@@ -80,14 +80,17 @@
 
                         <!-- Windows Style Window Controls (Minimize, Close) -->
                         <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                            <Button Style="{StaticResource WindowControlButtonStyle}" Click="BtnMinimize_Click" ToolTip="最小化">
-                                <Path Data="M4,10 L12,10" Stroke="#FF51464A" StrokeThickness="1.4"/>
+                            <Button Style="{StaticResource WindowControlButtonStyle}" Click="BtnMinimize_Click"
+                                    ToolTip="最小化" AutomationProperties.Name="最小化">
+                                <Path Data="M4,10 L12,10" Stroke="#FF51464A" StrokeThickness="1.2"/>
                             </Button>
-                            <Button Style="{StaticResource WindowControlButtonStyle}" Click="BtnMaximize_Click" ToolTip="最大化" x:Name="MaximizeButton">
-                                <TextBlock x:Name="MaximizeGlyph" Text="□" FontSize="12" Foreground="#FF51464A"/>
+                            <Button x:Name="MaximizeButton" Style="{StaticResource WindowControlButtonStyle}"
+                                    Click="BtnMaximize_Click" ToolTip="最大化" AutomationProperties.Name="最大化">
+                                <Path x:Name="MaximizeGlyph" Data="M3,3 H13 V13 H3 Z" Stroke="#FF51464A" StrokeThickness="1.2"/>
                             </Button>
-                            <Button Style="{StaticResource WindowControlButtonStyle}" Click="BtnClose_Click" ToolTip="关闭（最小化到托盘）">
-                                <Path Data="M5,5 L11,11 M11,5 L5,11" Stroke="#FF51464A" StrokeThickness="1.4"/>
+                            <Button Style="{StaticResource WindowControlButtonStyle}" Tag="Close" Click="BtnClose_Click"
+                                    ToolTip="关闭（最小化到托盘）" AutomationProperties.Name="关闭（最小化到托盘）">
+                                <Path Data="M5,5 L11,11 M11,5 L5,11" Stroke="#FF51464A" StrokeThickness="1.2"/>
                             </Button>
                         </StackPanel>
                     </Grid>

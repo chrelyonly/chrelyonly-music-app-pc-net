@@ -1,98 +1,140 @@
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
-using ListBox = System.Windows.Controls.ListBox;
-using ScrollViewer = System.Windows.Controls.ScrollViewer;
-using FrameworkElement = System.Windows.FrameworkElement;
-using DependencyObject = System.Windows.DependencyObject;
+using WpfListBox = System.Windows.Controls.ListBox;
 using Point = System.Windows.Point;
-using Thickness = System.Windows.Thickness;
 
 namespace chrelyonly_music_app_pc_net.Helpers;
 
+/// <summary>Centers the active lyric using its measured position in the scroll content.</summary>
 public static class ScrollToLyricBehavior
 {
+    private static readonly DependencyProperty AnimatedVerticalOffsetProperty = DependencyProperty.RegisterAttached(
+        "AnimatedVerticalOffset", typeof(double), typeof(ScrollToLyricBehavior),
+        new PropertyMetadata(0d, (d, e) =>
+        {
+            if (d is ScrollViewer viewer) viewer.ScrollToVerticalOffset((double)e.NewValue);
+        }));
+
     public static readonly DependencyProperty ActiveIndexProperty = DependencyProperty.RegisterAttached(
         "ActiveIndex", typeof(int), typeof(ScrollToLyricBehavior), new PropertyMetadata(-1, OnActiveIndexChanged));
-
-    public static int GetActiveIndex(DependencyObject obj) => (int)obj.GetValue(ActiveIndexProperty);
-    public static void SetActiveIndex(DependencyObject obj, int value) => obj.SetValue(ActiveIndexProperty, value);
-
     private static readonly DependencyProperty IsHookedProperty = DependencyProperty.RegisterAttached(
         "IsHooked", typeof(bool), typeof(ScrollToLyricBehavior), new PropertyMetadata(false));
+    private static readonly DependencyProperty PendingOperationProperty = DependencyProperty.RegisterAttached(
+        "PendingOperation", typeof(DispatcherOperation), typeof(ScrollToLyricBehavior));
 
-    private static void OnActiveIndexChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    public static int GetActiveIndex(DependencyObject element) => (int)element.GetValue(ActiveIndexProperty);
+    public static void SetActiveIndex(DependencyObject element, int value) => element.SetValue(ActiveIndexProperty, value);
+
+    private static void OnActiveIndexChanged(DependencyObject dependencyObject, DependencyPropertyChangedEventArgs e)
     {
-        if (d is not ListBox list) return;
+        if (dependencyObject is not WpfListBox list) return;
         if (!(bool)list.GetValue(IsHookedProperty))
         {
             list.SetValue(IsHookedProperty, true);
-            list.Loaded += (_, _) => Schedule(list);
-            list.SizeChanged += (_, _) => Schedule(list);
-            list.ItemContainerGenerator.StatusChanged += (_, _) => Schedule(list);
-            list.PreviewMouseWheel += (_, _) => StopAnimation(list);
+            list.Loaded += (_, _) => ScheduleCenter(list);
+            list.Unloaded += (_, _) => { CancelPending(list); StopScrollAnimation(list); };
+            list.SizeChanged += (_, _) => ScheduleCenter(list);
+            list.IsVisibleChanged += (_, e) =>
+            {
+                if (list.IsVisible) ScheduleCenter(list);
+                else { CancelPending(list); StopScrollAnimation(list); }
+            };
+            list.ItemContainerGenerator.ItemsChanged += (_, _) => ScheduleCenter(list);
+            list.PreviewMouseWheel += (_, _) => { CancelPending(list); StopScrollAnimation(list); };
         }
-        Schedule(list);
+        ScheduleCenter(list);
     }
 
-    private static void Schedule(ListBox list) => list.Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() => CenterActive(list)));
-
-    private static void CenterActive(ListBox list)
+    private static void ScheduleCenter(WpfListBox list)
     {
-        int index = GetActiveIndex(list);
-        if (!list.IsLoaded || index < 0 || index >= list.Items.Count) return;
-        var scroll = FindScrollViewer(list);
-        if (scroll == null || scroll.ViewportHeight <= 0) return;
-        scroll.CanContentScroll = false;
-        list.Padding = new Thickness(0, scroll.ViewportHeight / 2, 0, scroll.ViewportHeight / 2);
-        var item = list.ItemContainerGenerator.ContainerFromIndex(index) as FrameworkElement;
-        if (item == null)
+        if (!list.IsLoaded || !list.IsVisible) return;
+        CancelPending(list);
+        var operation = list.Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() => CenterActiveLine(list)));
+        list.SetValue(PendingOperationProperty, operation);
+    }
+
+    private static void CancelPending(WpfListBox list)
+    {
+        if (list.GetValue(PendingOperationProperty) is DispatcherOperation operation &&
+            operation.Status == DispatcherOperationStatus.Pending)
+            operation.Abort();
+        list.ClearValue(PendingOperationProperty);
+    }
+
+    private static void CenterActiveLine(WpfListBox list)
+    {
+        list.ClearValue(PendingOperationProperty);
+        var index = GetActiveIndex(list);
+        if (!list.IsLoaded || !list.IsVisible || index < 0 || index >= list.Items.Count) return;
+        var scroll = FindVisualChild<ScrollViewer>(list);
+        var host = FindItemsHost(list);
+        if (scroll is null || host is null || scroll.ViewportHeight <= 0) return;
+
+        // Keep the full viewport; WPF forwards ListBox.Padding into its default template.
+        var spacer = scroll.ViewportHeight / 2;
+        var margin = host.Margin;
+        if (Math.Abs(margin.Top - spacer) > 0.5 || Math.Abs(margin.Bottom - spacer) > 0.5)
         {
-            list.ScrollIntoView(list.Items[index]);
-            list.Dispatcher.BeginInvoke(DispatcherPriority.Render, new Action(() => CenterActive(list)));
-            return;
+            host.Margin = new Thickness(margin.Left, spacer, margin.Right, spacer);
+            list.UpdateLayout();
         }
-        try
+
+        if (list.ItemContainerGenerator.ContainerFromIndex(index) is not ListBoxItem item) return;
+        var position = item.TransformToAncestor(host).Transform(new Point(0, 0)).Y + host.Margin.Top;
+        var targetOffset = Math.Clamp(position + item.ActualHeight / 2 - scroll.ViewportHeight / 2,
+            0, scroll.ScrollableHeight);
+        AnimateScrollTo(scroll, targetOffset);
+    }
+
+    private static void AnimateScrollTo(ScrollViewer scroll, double target)
+    {
+        StopScrollAnimation(scroll);
+        var current = scroll.VerticalOffset;
+        scroll.SetValue(AnimatedVerticalOffsetProperty, current);
+        var animation = new DoubleAnimation(current, target, TimeSpan.FromMilliseconds(260))
         {
-            double top = scroll.VerticalOffset + item.TransformToVisual(scroll).Transform(new Point(0, 0)).Y;
-            double target = Math.Clamp(top + item.ActualHeight / 2 - scroll.ViewportHeight / 2, 0, scroll.ScrollableHeight);
-            Animate(scroll, target);
-        }
-        catch (InvalidOperationException) { }
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+            FillBehavior = FillBehavior.Stop
+        };
+        animation.Completed += (_, _) =>
+        {
+            scroll.BeginAnimation(AnimatedVerticalOffsetProperty, null);
+            scroll.SetValue(AnimatedVerticalOffsetProperty, target);
+            scroll.ScrollToVerticalOffset(target);
+        };
+        scroll.BeginAnimation(AnimatedVerticalOffsetProperty, animation, HandoffBehavior.SnapshotAndReplace);
     }
 
-    private static void Animate(ScrollViewer scroll, double target)
+    private static void StopScrollAnimation(WpfListBox list)
     {
-        StopAnimation(scroll);
-        var animation = new DoubleAnimation(scroll.VerticalOffset, target, TimeSpan.FromMilliseconds(220))
-        { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }, FillBehavior = FillBehavior.Stop };
-        animation.Completed += (_, _) => scroll.ScrollToVerticalOffset(target);
-        scroll.BeginAnimation(ScrollViewerBehavior.VerticalOffsetProperty, animation, HandoffBehavior.SnapshotAndReplace);
+        if (FindVisualChild<ScrollViewer>(list) is { } scroll) StopScrollAnimation(scroll);
     }
 
-    private static void StopAnimation(ListBox list)
+    private static void StopScrollAnimation(ScrollViewer scroll)
     {
-        var scroll = FindScrollViewer(list);
-        if (scroll != null) StopAnimation(scroll);
+        var current = scroll.VerticalOffset;
+        scroll.BeginAnimation(AnimatedVerticalOffsetProperty, null);
+        scroll.SetValue(AnimatedVerticalOffsetProperty, current);
+        scroll.ScrollToVerticalOffset(current);
     }
 
-    private static void StopAnimation(ScrollViewer scroll) => scroll.BeginAnimation(ScrollViewerBehavior.VerticalOffsetProperty, null);
-
-    private static ScrollViewer? FindScrollViewer(DependencyObject root)
+    private static StackPanel? FindItemsHost(DependencyObject root)
     {
-        if (root is ScrollViewer viewer) return viewer;
-        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
-            if (FindScrollViewer(VisualTreeHelper.GetChild(root, i)) is { } result) return result;
+        if (root is StackPanel panel && panel.IsItemsHost) return panel;
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+            if (FindItemsHost(VisualTreeHelper.GetChild(root, i)) is { } found) return found;
         return null;
     }
 
-    private static class ScrollViewerBehavior
+    private static T? FindVisualChild<T>(DependencyObject root) where T : DependencyObject
     {
-        public static readonly DependencyProperty VerticalOffsetProperty = DependencyProperty.RegisterAttached(
-            "VerticalOffset", typeof(double), typeof(ScrollViewerBehavior), new PropertyMetadata(0d, (d, e) =>
-            {
-                if (d is ScrollViewer viewer) viewer.ScrollToVerticalOffset((double)e.NewValue);
-            }));
+        if (root is T match) return match;
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+            if (FindVisualChild<T>(VisualTreeHelper.GetChild(root, i)) is { } found) return found;
+        return null;
     }
 }

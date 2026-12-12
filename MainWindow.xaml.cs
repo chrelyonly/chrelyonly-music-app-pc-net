@@ -1,6 +1,7 @@
 ﻿using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
@@ -79,8 +80,9 @@ public partial class MainWindow : Window
         var maximized = WindowState == WindowState.Maximized;
         WindowFrame.CornerRadius = maximized ? new CornerRadius(0) : new CornerRadius(24);
         if (WindowFrame.Child is FrameworkElement root) root.Clip = maximized ? null : new RectangleGeometry(new Rect(0, 0, WindowFrame.ActualWidth, WindowFrame.ActualHeight), 24, 24);
-        MaximizeGlyph.Text = maximized ? "❐" : "□";
+        MaximizeGlyph.Data = Geometry.Parse(maximized ? "M5,3 H13 V11 H5 Z M3,5 V13 H11" : "M3,3 H13 V13 H3 Z");
         MaximizeButton.ToolTip = maximized ? "还原" : "最大化";
+        MaximizeButton.SetValue(AutomationProperties.NameProperty, maximized ? "还原" : "最大化");
         UpdateDwmCorners();
     }
 

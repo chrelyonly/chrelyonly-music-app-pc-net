@@ -33,28 +33,35 @@
                      helpers:ScrollToLyricBehavior.ActiveIndex="{Binding Player.CurrentLyricIndex}"
                      Background="Transparent"
                      BorderThickness="0"
-                     Padding="0,180"
+                     ScrollViewer.CanContentScroll="False"
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                      ScrollViewer.VerticalScrollBarVisibility="Hidden"
-                     HorizontalContentAlignment="Left"
+                     HorizontalContentAlignment="Stretch"
                      SelectionMode="Single"
                      PreviewMouseLeftButtonDown="LyricListBox_PreviewMouseLeftButtonDown">
+                <ListBox.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <StackPanel IsItemsHost="True"/>
+                    </ItemsPanelTemplate>
+                </ListBox.ItemsPanel>
                 <ListBox.ItemContainerStyle>
                     <Style TargetType="ListBoxItem">
-                        <Setter Property="Background" Value="Transparent" />
-                        <Setter Property="BorderThickness" Value="0" />
-                        <Setter Property="Padding" Value="12,8" />
-                        <Setter Property="Margin" Value="0,2" />
-                        <Setter Property="Cursor" Value="Hand" />
+                        <Setter Property="Background" Value="Transparent"/>
+                        <Setter Property="BorderThickness" Value="0"/>
+                        <Setter Property="Padding" Value="12,8"/>
+                        <Setter Property="Margin" Value="0"/>
+                        <Setter Property="Cursor" Value="Hand"/>
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
                         <Setter Property="Template">
                             <Setter.Value>
                                 <ControlTemplate TargetType="ListBoxItem">
-                                    <Border x:Name="itemBorder" Background="{TemplateBinding Background}" CornerRadius="12" Padding="{TemplateBinding Padding}">
-                                        <ContentPresenter />
+                                    <Border x:Name="itemBorder" Background="{TemplateBinding Background}" CornerRadius="12"
+                                            Padding="{TemplateBinding Padding}" ClipToBounds="True">
+                                        <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Stretch"/>
                                     </Border>
                                     <ControlTemplate.Triggers>
                                         <Trigger Property="IsMouseOver" Value="True">
-                                            <Setter TargetName="itemBorder" Property="Background" Value="#20FF6B81" />
+                                            <Setter TargetName="itemBorder" Property="Background" Value="#20FF6B81"/>
                                         </Trigger>
                                     </ControlTemplate.Triggers>
                                 </ControlTemplate>
@@ -64,32 +71,30 @@
                 </ListBox.ItemContainerStyle>
                 <ListBox.ItemTemplate>
                     <DataTemplate>
-                        <Grid>
-                            <!-- Lyric Text Line -->
-                            <TextBlock Text="{Binding Text}" TextWrapping="Wrap" VerticalAlignment="Center">
-                                <TextBlock.Foreground>
-                                    <MultiBinding Converter="{StaticResource ActiveLyricColorConverter}">
-                                        <Binding Path="DataContext.Player.CurrentLyricIndex" RelativeSource="{RelativeSource AncestorType=UserControl}" />
-                                        <Binding Path="." />
-                                        <Binding Path="DataContext.Player.CurrentLyrics" RelativeSource="{RelativeSource AncestorType=UserControl}" />
-                                    </MultiBinding>
-                                </TextBlock.Foreground>
-                                <TextBlock.FontSize>
-                                    <MultiBinding Converter="{StaticResource ActiveLyricFontSizeConverter}">
-                                        <Binding Path="DataContext.Player.CurrentLyricIndex" RelativeSource="{RelativeSource AncestorType=UserControl}" />
-                                        <Binding Path="." />
-                                        <Binding Path="DataContext.Player.CurrentLyrics" RelativeSource="{RelativeSource AncestorType=UserControl}" />
-                                    </MultiBinding>
-                                </TextBlock.FontSize>
-                                <TextBlock.FontWeight>
-                                    <MultiBinding Converter="{StaticResource ActiveLyricFontWeightConverter}">
-                                        <Binding Path="DataContext.Player.CurrentLyricIndex" RelativeSource="{RelativeSource AncestorType=UserControl}" />
-                                        <Binding Path="." />
-                                        <Binding Path="DataContext.Player.CurrentLyrics" RelativeSource="{RelativeSource AncestorType=UserControl}" />
-                                    </MultiBinding>
-                                </TextBlock.FontWeight>
-                            </TextBlock>
-                        </Grid>
+                        <TextBlock Text="{Binding Text}" TextWrapping="Wrap" TextTrimming="None"
+                                   VerticalAlignment="Center">
+                            <TextBlock.Foreground>
+                                <MultiBinding Converter="{StaticResource ActiveLyricColorConverter}">
+                                    <Binding Path="DataContext.Player.CurrentLyricIndex" RelativeSource="{RelativeSource AncestorType=UserControl}"/>
+                                    <Binding Path="."/>
+                                    <Binding Path="DataContext.Player.CurrentLyrics" RelativeSource="{RelativeSource AncestorType=UserControl}"/>
+                                </MultiBinding>
+                            </TextBlock.Foreground>
+                            <TextBlock.FontSize>
+                                <MultiBinding Converter="{StaticResource ActiveLyricFontSizeConverter}">
+                                    <Binding Path="DataContext.Player.CurrentLyricIndex" RelativeSource="{RelativeSource AncestorType=UserControl}"/>
+                                    <Binding Path="."/>
+                                    <Binding Path="DataContext.Player.CurrentLyrics" RelativeSource="{RelativeSource AncestorType=UserControl}"/>
+                                </MultiBinding>
+                            </TextBlock.FontSize>
+                            <TextBlock.FontWeight>
+                                <MultiBinding Converter="{StaticResource ActiveLyricFontWeightConverter}">
+                                    <Binding Path="DataContext.Player.CurrentLyricIndex" RelativeSource="{RelativeSource AncestorType=UserControl}"/>
+                                    <Binding Path="."/>
+                                    <Binding Path="DataContext.Player.CurrentLyrics" RelativeSource="{RelativeSource AncestorType=UserControl}"/>
+                                </MultiBinding>
+                            </TextBlock.FontWeight>
+                        </TextBlock>
                     </DataTemplate>
                 </ListBox.ItemTemplate>
             </ListBox>
