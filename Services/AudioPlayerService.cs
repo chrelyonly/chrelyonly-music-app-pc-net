@@ -22,7 +22,9 @@ public partial class AudioPlayerService : ObservableObject, IDisposable
     private int _version;
     private int _lastSavedSecond = -1;
     private bool _disposed;
+    private Task _pendingPlaylistSave = Task.CompletedTask;
     private Task _pendingPositionSave = Task.CompletedTask;
+    private bool _restoringPlaylist;
     [ObservableProperty, NotifyCanExecuteChangedFor(nameof(TogglePlayCommand)),
      NotifyCanExecuteChangedFor(nameof(PlayNextCommand)), NotifyCanExecuteChangedFor(nameof(PlayPreviousCommand))]
     private MusicTrack? _currentTrack;
@@ -51,6 +53,7 @@ public partial class AudioPlayerService : ObservableObject, IDisposable
         {
             PlayNextCommand.NotifyCanExecuteChanged();
             PlayPreviousCommand.NotifyCanExecuteChanged();
+            if (!_restoringPlaylist) _ = PersistPlaylistAsync();
         };
     }
 
@@ -60,6 +63,36 @@ public partial class AudioPlayerService : ObservableObject, IDisposable
         if (_waveOut != null) _waveOut.Volume = (float)Math.Clamp(value, 0, 1);
     }
 
+    public async Task RestorePlaylistAsync()
+    {
+        if (Playlist.Count != 0) return;
+        _restoringPlaylist = true;
+        try
+        {
+            var tracks = await _dbService.GetPlaylistAsync();
+            foreach (var track in tracks.Take(100)) Playlist.Add(track);
+            if (CurrentTrack != null && Playlist.All(track => track.Id != CurrentTrack.Id) && Playlist.Count < 100)
+                Playlist.Insert(0, CurrentTrack);
+        }
+        finally { _restoringPlaylist = false; }
+    }
+
+    private Task PersistPlaylistAsync()
+    {
+        var snapshot = Playlist.Take(100).ToList();
+        var previousSave = _pendingPlaylistSave;
+        _pendingPlaylistSave = Task.Run(async () =>
+        {
+            try
+            {
+                await previousSave.ConfigureAwait(false);
+                await _dbService.SavePlaylistAsync(snapshot).ConfigureAwait(false);
+            }
+            catch (Exception ex) { LogService.Log($"Save playlist: {ex.Message}"); }
+        });
+        return _pendingPlaylistSave;
+    }
+
     public void RestoreTrack(MusicTrack track, TimeSpan position)
     {
         if (_disposed || CurrentTrack != null || IsLoading) return;
@@ -67,17 +100,23 @@ public partial class AudioPlayerService : ObservableObject, IDisposable
         CurrentLyrics = LyricParser.Parse(track.NameLyric);
         CurrentPosition = position;
         UpdateLyricIndex(position);
-        Playlist.Add(track);
+        if (Playlist.All(item => item.Id != track.Id)) Playlist.Insert(0, track);
         StatusMessage = "已恢复上次歌曲，点击播放继续";
     }
 
     public async Task PlayTrackAsync(MusicTrack track, List<MusicTrack>? playlist = null, bool restart = false)
     {
         if (_disposed) return;
-        if (playlist is { Count: > 0 })
+        if (playlist is not null)
         {
             Playlist.Clear();
-            foreach (var item in playlist) Playlist.Add(item);
+            foreach (var item in playlist.Where(item => !string.IsNullOrWhiteSpace(item.Id)).DistinctBy(item => item.Id).Take(100))
+                Playlist.Add(item);
+        }
+        else if (Playlist.All(item => item.Id != track.Id))
+        {
+            if (Playlist.Count >= 100) Playlist.RemoveAt(Playlist.Count - 1);
+            Playlist.Insert(0, track);
         }
         if (!restart && CurrentTrack?.Id == track.Id && IsPlaying) return;
         var resume = !restart && CurrentTrack?.Id == track.Id ? CurrentPosition : TimeSpan.Zero;
@@ -198,7 +237,7 @@ public partial class AudioPlayerService : ObservableObject, IDisposable
             return;
         }
         if (naturalEnd && Mode == PlaybackMode.Sequential && index >= Playlist.Count - 1)
-        { Notify("队列已播放完毕"); return; }
+        { Notify("歌单已播放完毕"); return; }
         int next = (index + 1) % Playlist.Count;
         if (Mode == PlaybackMode.Shuffle && Playlist.Count > 1)
             next = (Math.Max(index, 0) + Random.Shared.Next(1, Playlist.Count)) % Playlist.Count;
@@ -276,7 +315,7 @@ public partial class AudioPlayerService : ObservableObject, IDisposable
         return _pendingPositionSave;
     }
 
-    public Task FlushPositionAsync() => _pendingPositionSave;
+    public Task FlushPositionAsync() => Task.WhenAll(_pendingPositionSave, _pendingPlaylistSave);
     private void UpdateLyricIndex(TimeSpan position)
     {
         int index = -1;

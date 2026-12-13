@@ -61,6 +61,7 @@ public partial class MainViewModel : ObservableObject
     {
         try
         {
+            await Player.RestorePlaylistAsync();
             var (trackId, position) = await DbService.GetLastPlayedStateAsync();
             if (!string.IsNullOrEmpty(trackId))
             {

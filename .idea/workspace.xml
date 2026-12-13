@@ -4,14 +4,22 @@
     <option name="autoReloadType" value="NONE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="57926d94-7852-4b87-ab47-8a13a4f96dbe" name="Changes" comment="">
-      <change beforePath="$PROJECT_DIR$/.idea/caches/deviceStreaming.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/caches/deviceStreaming.xml" afterDir="false" />
+    <list default="true" id="57926d94-7852-4b87-ab47-8a13a4f96dbe" name="Changes" comment="1">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/App.xaml" beforeDir="false" afterPath="$PROJECT_DIR$/App.xaml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/Converters/ValueConverters.cs" beforeDir="false" afterPath="$PROJECT_DIR$/Converters/ValueConverters.cs" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/App.xaml.cs" beforeDir="false" afterPath="$PROJECT_DIR$/App.xaml.cs" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/LOGIN_WALKTHROUGH.md" beforeDir="false" afterPath="$PROJECT_DIR$/LOGIN_WALKTHROUGH.md" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/MainWindow.xaml" beforeDir="false" afterPath="$PROJECT_DIR$/MainWindow.xaml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/MainWindow.xaml.cs" beforeDir="false" afterPath="$PROJECT_DIR$/MainWindow.xaml.cs" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/Models/UserProfile.cs" beforeDir="false" afterPath="$PROJECT_DIR$/Models/UserProfile.cs" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/Services/AudioPlayerService.cs" beforeDir="false" afterPath="$PROJECT_DIR$/Services/AudioPlayerService.cs" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/Services/StrawberryAuthService.cs" beforeDir="false" afterPath="$PROJECT_DIR$/Services/StrawberryAuthService.cs" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/Services/TrayIconService.cs" beforeDir="false" afterPath="$PROJECT_DIR$/Services/TrayIconService.cs" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/ViewModels/MainViewModel.cs" beforeDir="false" afterPath="$PROJECT_DIR$/ViewModels/MainViewModel.cs" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ViewModels/SearchViewModel.cs" beforeDir="false" afterPath="$PROJECT_DIR$/ViewModels/SearchViewModel.cs" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ViewModels/UserViewModel.cs" beforeDir="false" afterPath="$PROJECT_DIR$/ViewModels/UserViewModel.cs" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/Views/UserView.xaml" beforeDir="false" afterPath="$PROJECT_DIR$/Views/UserView.xaml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/chrelyonly-music-app-pc-net.csproj" beforeDir="false" afterPath="$PROJECT_DIR$/chrelyonly-music-app-pc-net.csproj" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/data/DatabaseService.cs" beforeDir="false" afterPath="$PROJECT_DIR$/data/DatabaseService.cs" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -72,11 +80,14 @@
       <list>
         <HostState>
           <option name="agentId" value="android-studio-agent-v2" />
-          <option name="conversationId" value="8626bd05-fb7b-4dfa-99e9-5fe66963f66c" />
-          <option name="draftText" value="现在提示账户验证未通过" />
+          <option name="conversationId" value="07942b32-c9d7-42e1-b169-0b1cd4d3b47c" />
           <option name="hostId" value="TOOL_WINDOW" />
         </HostState>
       </list>
     </option>
+  </component>
+  <component name="VcsManagerConfiguration">
+    <MESSAGE value="1" />
+    <option name="LAST_COMMIT_MESSAGE" value="1" />
   </component>
 </project>

@@ -1,6 +1,8 @@
 using System.IO;
+using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using chrelyonly_music_app_pc_net.Models;
+using chrelyonly_music_app_pc_net.Services;
 
 namespace chrelyonly_music_app_pc_net.Data;
 
@@ -9,11 +11,19 @@ public class DatabaseService
     private readonly string _dbPath;
     private readonly string _connectionString;
 
-    public DatabaseService()
+    public DatabaseService(string? databasePath = null)
     {
-        var appDataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ChrelyonlyMusicApp");
-        Directory.CreateDirectory(appDataDir);
-        _dbPath = Path.Combine(appDataDir, "music_library.db");
+        if (databasePath is null)
+        {
+            var appDataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ChrelyonlyMusicApp");
+            Directory.CreateDirectory(appDataDir);
+            _dbPath = Path.Combine(appDataDir, "music_library.db");
+        }
+        else
+        {
+            _dbPath = Path.GetFullPath(databasePath);
+            Directory.CreateDirectory(Path.GetDirectoryName(_dbPath)!);
+        }
         _connectionString = $"Data Source={_dbPath}";
         InitializeDatabase();
     }
@@ -93,6 +103,30 @@ public class DatabaseService
 
         var result = await cmd.ExecuteScalarAsync();
         return result?.ToString();
+    }
+
+    public async Task SavePlaylistAsync(IReadOnlyCollection<MusicTrack> tracks)
+    {
+        var json = JsonSerializer.Serialize(tracks.Take(100));
+        await SaveAppStateAsync("playback_playlist_v1", json);
+    }
+
+    public async Task<List<MusicTrack>> GetPlaylistAsync()
+    {
+        var json = await GetAppStateAsync("playback_playlist_v1");
+        if (string.IsNullOrWhiteSpace(json)) return new List<MusicTrack>();
+        try
+        {
+            return (JsonSerializer.Deserialize<List<MusicTrack>>(json) ?? new List<MusicTrack>())
+                .Where(track => !string.IsNullOrWhiteSpace(track.Id))
+                .Take(100)
+                .ToList();
+        }
+        catch (JsonException ex)
+        {
+            LogService.Log($"Restore playlist: {ex.Message}");
+            return new List<MusicTrack>();
+        }
     }
 
     public async Task SaveLastPlayedStateAsync(string trackId, TimeSpan position)

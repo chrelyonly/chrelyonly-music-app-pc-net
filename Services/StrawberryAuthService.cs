@@ -77,36 +77,25 @@ public sealed class StrawberryAuthService : IDisposable
         "https://oauth2.chrelyonly.cn/strawberry?type=straberry-music&redirectUri=" +
         Uri.EscapeDataString(callbackUri.AbsoluteUri) + "&origin=" + Uri.EscapeDataString("https://music-app.chrelyonly.cn"));
 
-    public static UserProfile ParseProfileResponse(string json)
+    public static UserProfile ParseProfileResponse(string json, string? secretToRedact = null)
     {
         using var document = JsonDocument.Parse(json);
         var root = document.RootElement;
         if (root.ValueKind != JsonValueKind.Object) throw InvalidFormat();
-        // The endpoint contract is an R wrapper with an object in data. No JWT verification
-        // or reusable session credential has been specified; never decode a token as identity.
+        // The endpoint's confirmed contract is a user-profile object in data. Do not infer a JWT schema.
         if (!root.TryGetProperty("code", out _) && !root.TryGetProperty("success", out _)) throw InvalidFormat();
         if (root.TryGetProperty("success", out var success) && success.ValueKind != JsonValueKind.True)
-            throw new AuthFlowException("账号验证未通过，请重新登录。");
+            throw InvalidResponse(json, secretToRedact);
         if (root.TryGetProperty("code", out var codeElement))
         {
             var code = Scalar(codeElement);
-            if (code is not ("0" or "200")) throw new AuthFlowException("账号验证未通过，请重新登录。");
+            if (code is not ("0" or "200")) throw InvalidResponse(json, secretToRedact);
         }
-        if (!root.TryGetProperty("data", out var data) || data.ValueKind != JsonValueKind.Object)
-            throw InvalidFormat();
-        var profile = new UserProfile
-        {
-            UserId = GetString(data, "userId") ?? string.Empty,
-            Nickname = GetString(data, "nickname") ?? string.Empty,
-            Sign = GetString(data, "sign") ?? string.Empty,
-            StrawberryId = GetString(data, "strawberryId") ?? string.Empty,
-            UserAccount = GetString(data, "userAccount") ?? string.Empty,
-            Avatar = SafeAvatar(GetString(data, "avatar"))
-        };
-        if (string.IsNullOrWhiteSpace(profile.UserId) ||
-            (string.IsNullOrWhiteSpace(profile.Nickname) && string.IsNullOrWhiteSpace(profile.UserAccount)))
-            throw new AuthFlowException("账号验证响应缺少必要的用户资料，请更新应用或联系支持。");
-        return profile;
+        if (!root.TryGetProperty("data", out var data)) throw InvalidFormat();
+        if (data.ValueKind == JsonValueKind.String)
+            throw new AuthFlowException("账号验证成功，但用户资料格式无法识别，请联系支持。");
+        if (data.ValueKind != JsonValueKind.Object) throw InvalidFormat();
+        return ParseProfileObject(data);
     }
 
     public static string? ExtractOAuthKey(Uri requestUrl, string expectedPath)
@@ -196,7 +185,7 @@ public sealed class StrawberryAuthService : IDisposable
                 var suffix = string.IsNullOrWhiteSpace(detail) ? string.Empty : $"：{detail}";
                 throw new AuthFlowException($"账号验证服务暂时不可用（HTTP {(int)response.StatusCode}）{suffix}");
             }
-            try { return ParseProfileResponse(body); }
+            try { return ParseProfileResponse(body, oauthKey); }
             catch (JsonException) { throw InvalidFormat(); }
         }
         catch (OperationCanceledException) when (loginToken.IsCancellationRequested) { throw; }
@@ -225,12 +214,62 @@ public sealed class StrawberryAuthService : IDisposable
         try { await response.OutputStream.WriteAsync(bytes); } catch (HttpListenerException) { }
     }
 
+    private static UserProfile ParseProfileObject(JsonElement data)
+    {
+        var userId = GetString(data, "userId") ?? GetString(data, "id") ?? string.Empty;
+        var nickname = NonBlank(data, "nickname") ?? NonBlank(data, "username") ?? string.Empty;
+        var userAccount = NonBlank(data, "userAccount") ?? NonBlank(data, "username") ?? string.Empty;
+        var profile = new UserProfile
+        {
+            Id = GetString(data, "id") ?? string.Empty,
+            UserId = userId,
+            Nickname = nickname,
+            Sign = GetString(data, "sign") ?? string.Empty,
+            StrawberryId = GetString(data, "strawberryId") ?? string.Empty,
+            UserAccount = userAccount,
+            Avatar = SafeAvatar(GetString(data, "avatar")),
+            TokenExpiresAt = ParseUnixExpiry(data),
+            AccessToken = GetString(data, "accessToken") ?? string.Empty,
+            RefreshToken = GetString(data, "refreshToken") ?? string.Empty
+        };
+        if (string.IsNullOrWhiteSpace(profile.UserId) ||
+            (string.IsNullOrWhiteSpace(profile.Nickname) && string.IsNullOrWhiteSpace(profile.UserAccount)))
+            throw new AuthFlowException("账号验证响应缺少必要的用户资料，请更新应用或联系支持。");
+        return profile;
+    }
+
+    private static DateTimeOffset? ParseUnixExpiry(JsonElement data)
+    {
+        if (!data.TryGetProperty("exp", out var exp)) return null;
+        try
+        {
+            var value = exp.ValueKind == JsonValueKind.Number && exp.TryGetInt64(out var number)
+                ? number
+                : exp.ValueKind == JsonValueKind.String && long.TryParse(exp.GetString(), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var parsed)
+                    ? parsed : 0;
+            if (value <= 0) return null;
+            // Confirmed endpoint contract: exp is Unix milliseconds, not a decoded JWT claim.
+            return DateTimeOffset.FromUnixTimeMilliseconds(value);
+        }
+        catch (ArgumentOutOfRangeException) { return null; }
+        catch (FormatException) { return null; }
+    }
+
+    private static AuthFlowException InvalidResponse(string json, string? oauthKey = null)
+    {
+        var detail = ExtractSafeErrorMessage(json, oauthKey ?? string.Empty);
+        return new AuthFlowException(string.IsNullOrWhiteSpace(detail)
+            ? "账号验证未通过，请重新登录。"
+            : $"账号验证未通过：{detail}");
+    }
+
     private static string? ExtractSafeErrorMessage(string body, string oauthKey)
     {
         try
         {
             using var document = JsonDocument.Parse(body);
             var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object) return null;
             var candidates = new List<string?>
             {
                 GetString(root, "msg"), GetString(root, "message"), GetString(root, "error_description"),
@@ -246,12 +285,15 @@ public sealed class StrawberryAuthService : IDisposable
             foreach (var candidate in candidates)
             {
                 if (string.IsNullOrWhiteSpace(candidate)) continue;
-                var safe = new string(candidate
-                                        .Where(c => !char.IsControl(c) || c == '\t')
-                    .Take(240).ToArray()).Trim();
-                if (string.IsNullOrWhiteSpace(safe)) continue;
-                // Never reflect the one-time ticket back into the UI, even if a server echoes it.
-                safe = safe.Replace(oauthKey, "[已隐藏]", StringComparison.Ordinal);
+                var safe = candidate;
+                if (!string.IsNullOrEmpty(oauthKey))
+                {
+                    safe = safe.Replace(oauthKey, "[已隐藏]", StringComparison.Ordinal)
+                        .Replace(Uri.EscapeDataString(oauthKey), "[已隐藏]", StringComparison.OrdinalIgnoreCase);
+                }
+                safe = System.Text.RegularExpressions.Regex.Replace(safe,
+                    @"(?<![A-Za-z0-9_-])[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}(?![A-Za-z0-9_-])", "[已隐藏]");
+                safe = new string(safe.Where(c => !char.IsControl(c) || c == '\t').Take(240).ToArray()).Trim();
                 if (!string.IsNullOrWhiteSpace(safe)) return safe;
             }
         }
@@ -259,6 +301,11 @@ public sealed class StrawberryAuthService : IDisposable
         return null;
     }
 
+    private static string? NonBlank(JsonElement element, string property)
+    {
+        var value = GetString(element, property);
+        return string.IsNullOrWhiteSpace(value) ? null : value;
+    }
     private static string? GetString(JsonElement element, string property) =>
         element.ValueKind == JsonValueKind.Object && element.TryGetProperty(property, out var value) ? Scalar(value) : null;
     private static string? Scalar(JsonElement value) => value.ValueKind switch
@@ -270,10 +317,17 @@ public sealed class StrawberryAuthService : IDisposable
     private static TimeSpan ValidateDeadline(TimeSpan value, string name) =>
         value <= TimeSpan.Zero || value > TimeSpan.FromMinutes(10) ? throw new ArgumentOutOfRangeException(name) : value;
     private static void LaunchBrowser(Uri uri) => Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });
-    private static string SafeAvatar(string? value) =>
-        Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps &&
-        string.IsNullOrEmpty(uri.UserInfo) && !uri.IsLoopback && Uri.CheckHostName(uri.Host) == UriHostNameType.Dns
-            ? uri.AbsoluteUri : string.Empty;
+    private static string SafeAvatar(string? value)
+    {
+        if (!Uri.TryCreate(value, UriKind.Absolute, out var uri) ||
+            !string.IsNullOrEmpty(uri.UserInfo) || uri.IsLoopback || Uri.CheckHostName(uri.Host) != UriHostNameType.Dns)
+            return string.Empty;
+        if (uri.Scheme == Uri.UriSchemeHttps) return uri.AbsoluteUri;
+        return uri.Scheme == Uri.UriSchemeHttp &&
+               string.Equals(uri.Host, "thirdqq.qlogo.cn", StringComparison.OrdinalIgnoreCase)
+            ? new UriBuilder(uri) { Scheme = Uri.UriSchemeHttps, Port = -1 }.Uri.AbsoluteUri
+            : string.Empty;
+    }
     public void Dispose()
     {
         lock (_gate)

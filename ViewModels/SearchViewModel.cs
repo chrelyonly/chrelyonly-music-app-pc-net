@@ -49,7 +49,7 @@ public partial class SearchViewModel : ObservableObject
     {
         if (track == null) return;
         SelectedTrack = track;
-        await Player.PlayTrackAsync(track, SearchResults.ToList());
+        await Player.PlayTrackAsync(track);
     }
     [RelayCommand(AllowConcurrentExecutions = true)]
     public async Task ToggleFavoriteAsync(MusicTrack? track)

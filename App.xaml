@@ -1,8 +1,7 @@
 ﻿<Application x:Class="chrelyonly_music_app_pc_net.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:converters="clr-namespace:chrelyonly_music_app_pc_net.Converters"
-             StartupUri="MainWindow.xaml">
+             xmlns:converters="clr-namespace:chrelyonly_music_app_pc_net.Converters">
     <Application.Resources>
         <!-- Converters -->
         <converters:PageEqualsConverter x:Key="PageEqualsConverter" />

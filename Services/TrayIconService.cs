@@ -12,6 +12,7 @@ public class TrayIconService
     private readonly Window _mainWindow;
     private readonly MainViewModel _mainViewModel;
     private bool _isDisposed;
+    private System.Drawing.Icon? _ownedIcon;
 
     public TrayIconService(Window mainWindow, MainViewModel mainViewModel)
     {
@@ -21,10 +22,14 @@ public class TrayIconService
         System.Drawing.Icon icon = SystemIcons.Application;
         try
         {
-            var iconPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Assets", "64x64.ico");
-            if (File.Exists(iconPath))
+            var resource = System.Windows.Application.GetResourceStream(
+                new Uri("pack://application:,,,/Assets/64x64.ico", UriKind.Absolute));
+            if (resource != null)
             {
-                icon = new System.Drawing.Icon(iconPath);
+                using var stream = resource.Stream;
+                using var embeddedIcon = new System.Drawing.Icon(stream);
+                _ownedIcon = (System.Drawing.Icon)embeddedIcon.Clone();
+                icon = _ownedIcon;
             }
         }
         catch (Exception ex)
@@ -130,6 +135,8 @@ public class TrayIconService
         {
             _notifyIcon.Visible = false;
             _notifyIcon.Dispose();
+            _ownedIcon?.Dispose();
+            _ownedIcon = null;
         }
         catch { }
     }

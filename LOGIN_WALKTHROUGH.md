@@ -1,17 +1,17 @@
-# 莓莓账号登录（仅本次会话）
+# 莓莓账号登录：SQLite 会话持久化
 
-- “我的” → “登录莓莓账号”：在默认浏览器打开固定授权页面，保留 `type=straberry-music`；使用 `127.0.0.1` 随机端口和随机路径接收 GET 回调。
-- 校验精确路径、Host、端口、GET、无请求体；拒绝缺失/重复/超长 oauthKey 和超长查询；最多处理 5 次无效请求。端口绑定冲突最多重选 5 次。回调响应禁止缓存并使用 no-referrer。
-- 固定 GET `https://music-app.chrelyonly.cn/api/music-app/oauth2/getStrawberryUserInfo?oauthKey=...`，`oauthKey` 使用 URL query 编码，不发送请求体。生产客户端不自动跟随重定向。默认总期限 3 分钟、API 期限 20 秒（包含响应体读取），响应体上限 64 KiB。HTTP 非成功时只从 JSON 中提取限长的 `msg` / `message` / `error` 字段，并过滤控制字符及授权码；非 JSON 响应仅展示 HTTP 状态码。
-- 只接受成功 R wrapper 中对象类型的 `data` 及必要用户身份字段。没有 JWT 验证/会话凭据契约，`data` 为 JWT 字符串时明确提示格式不支持，不解码为可信身份。
-- 不保存或复用授权码，不持久化/恢复用户资料；初始化仅清空旧版两个账号 app_state 值，保留数据库 schema 和其他数据。初始化失败禁止登录。退出登录仅清除内存资料。
-- 页面支持取消/重试、忙碌旋转动画、成功淡入、错误提示、小窗口滚动；头像限制为无用户信息的非 loopback DNS HTTPS URL，失败时保留默认“莓”背景。
+- 固定授权交换接口为 GET `https://music-app.chrelyonly.cn/api/music-app/oauth2/getStrawberryUserInfo?oauthKey=Uri.EscapeDataString(key)`；oauthKey 仅作一次性交换，不会保存。
+- 仅在 profile、accessToken 和未来 exp 齐备时持久化；exp 按接口 Unix 毫秒字段比较。没有访问令牌或有效期时仅本次运行登录。不解析 JWT，也不臆测 refresh endpoint。
+- 登录会话（profile、expiry、accessToken、refreshToken）作为单个 JSON 值以明文保存到现有 SQLite `app_state` 表，键为 `strawberry_auth_session_v2`，由一次 UPSERT 原子提交。**这不是加密存储；本机可读取数据库的用户/程序也可读取令牌。**
+- 启动异步恢复；旧版 SQLite 登录缓存会清空，但不触碰 v2 会话键。退出、过期或损坏/无效缓存时清空 v2 值；有效会话随关闭应用保留。数据库操作在后台线程执行。不会创建单独的凭据文件。
+- 恢复只表示本地缓存可用。没有 `/me` 验证或已确认的 refresh API，故不声称启动时服务端实时确认；服务端将在后续请求验证凭据，过期后需重新登录。
 
-## 已执行离线验证
+## 验证记录
 
-临时 harness 在 repo 外的 artifact `scratch/auth-flow-test/`，引用实际应用项目。所有 browser launch 均注入替身，交换 HTTP 使用假 HttpMessageHandler；实际本机回调 HTTP 禁用代理。没有访问真实 OAuth API、没有启动真实浏览器、没有读写真实用户数据库。
+离线 harness 在 repo 外 `.artifacts/.../scratch/auth-flow-test`，使用合成凭据、临时 SQLite 和注入 HTTP handler，不启动真实浏览器/API、MainWindow 或真实用户数据库。运行下面的测试后将实际计数及异常记录于此；未运行之前不宣称通过。
 
-`dotnet run --project .\AuthFlowTest.csproj` 最终结果：`RESULT: 19 passed, 0 failed`。
-覆盖真实回调→交换成功/错误、精确 POST/URL/JSON、无效查询、方法/路径/Host、用户取消、等待/API 响应体超时、取消后重试及旧 listener 可重新绑定、服务释放、VM 重入/初始化竞态/清理失败/退出，以及 STA WPF 小窗口滚动、busy 动画停止/卸载、错误视觉和成功淡入。
+- `dotnet run --project <scratch>/AuthFlowTest.csproj`：31 passed, 0 failed。包含临时 SQLite 明文 roundtrip、假 callback login 后 VM 重启恢复、logout 新 VM 不恢复、过期/未知 expiry/缺 token/损坏/超大/空 JSON 清理、取消写入回滚、logout 清理失败可重试、restore/logout race，以及 STA WPF 有效会话运行超过一秒仍存活并在真正到期后清理。
+- `dotnet build .\\chrelyonly-music-app-pc-net.csproj --no-restore`：成功，0 warning、0 error。
+- `git diff --check`：成功；Git 提示 `.idea/workspace.xml` 的 LF 将被转换为 CRLF（非 diff-check 错误）。
 
-未进行真实线上 OAuth 联调、真实账号登录、完整主窗口人工视觉验收或端口争抢压力测试。HTTPS DNS 头像并非域名 allowlist；远程头像加载仍受服务器可用性与用户网络环境影响。
+尚未真实 OAuth 联调或服务端启动验证。

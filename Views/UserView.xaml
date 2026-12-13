@@ -38,7 +38,8 @@
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="22,0,0,0">
                             <TextBlock Text="{Binding Profile.Nickname, TargetNullValue=欢迎来到莓莓音乐, FallbackValue=欢迎来到莓莓音乐}" FontSize="22" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis"/>
                             <TextBlock Text="{Binding Profile.UserAccount, TargetNullValue=登录后同步你的莓莓账号, FallbackValue=登录后同步你的莓莓账号}" Margin="0,6,0,0" FontSize="13" Foreground="{StaticResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis"/>
-                            <TextBlock Text="{Binding Profile.Sign}" Margin="0,7,0,0" FontSize="12" Foreground="{StaticResource TextMutedBrush}" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Text="{Binding Profile.Sign}" Margin="0,4,0,0" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Text="{Binding Profile.TokenExpiresAtText}" Margin="0,6,0,0" FontSize="11" Foreground="{StaticResource TextMutedBrush}" TextTrimming="CharacterEllipsis"/>
                         </StackPanel>
                     </Grid>
                     <Border Grid.Row="1" Background="#14FF6B81" CornerRadius="14" Padding="16" Margin="0,0,0,20">
@@ -71,13 +72,14 @@
                     </Border>
                     <Grid Grid.Row="2">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                        <TextBlock Grid.Column="0" Text="授权仅在本次应用会话有效；授权码不会保存。关闭应用后，请再次登录。" VerticalAlignment="Center" FontSize="11" Foreground="{StaticResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,0,18,0"/>
+                        <TextBlock Grid.Column="0" Text="{Binding PersistenceMessage}" VerticalAlignment="Center" FontSize="11" Foreground="{StaticResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,0,18,0"/>
                         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                             <Button Content="取消" Style="{StaticResource GlassButtonStyle}" Margin="0,0,8,0" Command="{Binding CancelLoginCommand}" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisConverter}}"/>
                             <Button MinWidth="130" Command="{Binding LoginCommand}" Visibility="{Binding Profile, Converter={StaticResource NullVisibilityConverter}}" IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBoolConverter}}">
                                 <Button.Style><Style TargetType="Button" BasedOn="{StaticResource AccentButtonStyle}"><Setter Property="Content" Value="登录莓莓账号"/><Style.Triggers><DataTrigger Binding="{Binding HasError}" Value="True"><Setter Property="Content" Value="重新登录"/></DataTrigger></Style.Triggers></Style></Button.Style>
                             </Button>
-                            <Button Content="退出本次登录" Style="{StaticResource GlassButtonStyle}" MinWidth="105" Command="{Binding LogoutCommand}" Visibility="{Binding Profile, Converter={StaticResource NotNullVisibilityConverter}}" IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBoolConverter}}"/>
+                            <Button Content="重试清理保存凭据" Style="{StaticResource GlassButtonStyle}" Margin="0,0,8,0" Command="{Binding LogoutCommand}" Visibility="{Binding HasSavedSessionCleanupError, Converter={StaticResource BoolToVisConverter}}" IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBoolConverter}}"/>
+                            <Button Content="退出登录" Style="{StaticResource GlassButtonStyle}" MinWidth="105" Command="{Binding LogoutCommand}" Visibility="{Binding Profile, Converter={StaticResource NotNullVisibilityConverter}}" IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBoolConverter}}"/>
                         </StackPanel>
                     </Grid>
                 </Grid>
