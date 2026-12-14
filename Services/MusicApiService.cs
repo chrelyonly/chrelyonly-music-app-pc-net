@@ -111,7 +111,7 @@ public class MusicApiService : IDisposable
         string? temporaryPath = null;
         try
         {
-            if (track.IsDownloaded) { progress?.Report(100); return track.LocalAudioPath; }
+            if (track.IsDownloaded) { progress?.Report(100); return track.ResolvedLocalAudioPath; }
             if (string.IsNullOrWhiteSpace(track.FullAudioUrl)) throw new IOException("没有可用的音频地址");
             var fileName = string.Concat($"{track.Id}_{track.Hash}".Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
             var targetPath = Path.Combine(_dbService.GetDataFolder(), fileName + ".mp3");
@@ -141,7 +141,7 @@ public class MusicApiService : IDisposable
                 File.Move(temporaryPath, targetPath, true);
                 temporaryPath = null;
             }
-            track.LocalAudioPath = targetPath;
+            track.LocalAudioPath = Path.Combine("MediaCache", fileName + ".mp3");
             track.DownloadedAt = DateTime.Now;
             await _dbService.SaveTrackAsync(track);
             progress?.Report(100);
@@ -160,9 +160,9 @@ public class MusicApiService : IDisposable
 
     public async Task<string?> CacheCoverImageAsync(MusicTrack track)
     {
-        if (!string.IsNullOrEmpty(track.LocalCoverPath) && File.Exists(track.LocalCoverPath))
+        if (!string.IsNullOrEmpty(track.ResolvedLocalCoverPath) && File.Exists(track.ResolvedLocalCoverPath))
         {
-            return track.LocalCoverPath;
+            return track.ResolvedLocalCoverPath;
         }
 
         var fullUrl = track.FullCoverUrl;
@@ -171,12 +171,12 @@ public class MusicApiService : IDisposable
         try
         {
             var folder = _dbService.GetDataFolder();
-            var fileName = $"{track.Id}_{track.Hash}.jpg";
+            var fileName = string.Concat($"{track.Id}_{track.Hash}".Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c)) + ".jpg";
             var targetPath = Path.Combine(folder, fileName);
 
             if (File.Exists(targetPath) && new FileInfo(targetPath).Length > 0)
             {
-                track.LocalCoverPath = targetPath;
+                track.LocalCoverPath = Path.Combine("MediaCache", fileName);
                 await _dbService.SaveTrackAsync(track);
                 return targetPath;
             }
@@ -184,7 +184,7 @@ public class MusicApiService : IDisposable
             var bytes = await _httpClient.GetByteArrayAsync(fullUrl);
             await File.WriteAllBytesAsync(targetPath, bytes);
 
-            track.LocalCoverPath = targetPath;
+            track.LocalCoverPath = Path.Combine("MediaCache", fileName);
             await _dbService.SaveTrackAsync(track);
 
             return targetPath;

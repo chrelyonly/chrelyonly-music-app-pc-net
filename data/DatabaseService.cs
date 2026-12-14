@@ -15,9 +15,8 @@ public class DatabaseService
     {
         if (databasePath is null)
         {
-            var appDataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ChrelyonlyMusicApp");
-            Directory.CreateDirectory(appDataDir);
-            _dbPath = Path.Combine(appDataDir, "music_library.db");
+            _dbPath = AppPaths.DatabasePath;
+            Directory.CreateDirectory(Path.GetDirectoryName(_dbPath)!);
         }
         else
         {
@@ -28,13 +27,8 @@ public class DatabaseService
         InitializeDatabase();
     }
 
-    public string GetDataFolder()
-    {
-        var appDataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ChrelyonlyMusicApp");
-        var storageFolder = Path.Combine(appDataDir, "MediaCache");
-        Directory.CreateDirectory(storageFolder);
-        return storageFolder;
-    }
+    public string GetDataFolder() => AppPaths.GetMediaCacheDirectory(databasePath: _dbPath == AppPaths.DatabasePath ? null : _dbPath);
+
 
     private void InitializeDatabase()
     {

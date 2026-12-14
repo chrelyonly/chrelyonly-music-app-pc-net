@@ -36,7 +36,11 @@ public partial class MusicTrack : ObservableObject
     public string FullAudioUrl => ExpandUrl(FileUrl);
     public string FullCoverUrl => ExpandUrl(CoverUrl);
     [JsonIgnore]
-    public string CoverSource => System.IO.File.Exists(LocalCoverPath) ? LocalCoverPath! :
+    public string? ResolvedLocalAudioPath => AppPaths.ResolveMediaPath(LocalAudioPath);
+    [JsonIgnore]
+    public string? ResolvedLocalCoverPath => AppPaths.ResolveMediaPath(LocalCoverPath);
+    [JsonIgnore]
+    public string CoverSource => System.IO.File.Exists(ResolvedLocalCoverPath) ? ResolvedLocalCoverPath! :
         string.IsNullOrWhiteSpace(FullCoverUrl) ? "/Assets/logo.jpg" : FullCoverUrl;
 
     private static string ExpandUrl(string value)
@@ -47,12 +51,17 @@ public partial class MusicTrack : ObservableObject
         return Uri.TryCreate(raw, UriKind.Absolute, out var uri) ? uri.AbsoluteUri : raw;
     }
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsDownloaded))]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsDownloaded)), NotifyPropertyChangedFor(nameof(ResolvedLocalAudioPath))]
     private string? _localAudioPath;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(CoverSource))]
+    partial void OnLocalAudioPathChanged(string? value) => _localAudioPath = AppPaths.ToStoredMediaPath(value);
+
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CoverSource)), NotifyPropertyChangedFor(nameof(ResolvedLocalCoverPath))]
     private string? _localCoverPath;
+    partial void OnLocalCoverPathChanged(string? value) => _localCoverPath = AppPaths.ToStoredMediaPath(value);
+
     [JsonIgnore]
-    public bool IsDownloaded => !string.IsNullOrEmpty(LocalAudioPath) && System.IO.File.Exists(LocalAudioPath);
+    public bool IsDownloaded => !string.IsNullOrEmpty(ResolvedLocalAudioPath) && System.IO.File.Exists(ResolvedLocalAudioPath);
+
     [ObservableProperty]
     private bool _isFavorite;
     [ObservableProperty]

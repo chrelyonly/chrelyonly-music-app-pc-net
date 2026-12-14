@@ -16,16 +16,16 @@ public partial class App : System.Windows.Application
         }
         catch (Exception ex)
         {
-            var logPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "ChrelyonlyMusicApp", "startup-error.log");
+            var logPath = AppPaths.StartupErrorLogPath;
             var details = "";
             try
             {
-                Directory.CreateDirectory(Path.GetDirectoryName(logPath)!);
+                Directory.CreateDirectory(AppPaths.LogsDirectory);
                 File.AppendAllText(logPath, $"{DateTime.Now:O}{Environment.NewLine}{ex}{Environment.NewLine}");
                 details = $"\n错误日志：{logPath}";
             }
-            catch { /* The error dialog must still appear if the log directory is unavailable. */ }
+            catch { /* The error dialog must still appear if the portable folder is unavailable. */ }
+
             System.Windows.MessageBox.Show($"程序启动失败，请检查运行环境或联系开发者。{details}\n\n{ex.GetBaseException().Message}",
                 "莓莓音乐启动失败", MessageBoxButton.OK, MessageBoxImage.Error);
             Shutdown(1);

@@ -4,23 +4,7 @@
     <option name="autoReloadType" value="NONE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="57926d94-7852-4b87-ab47-8a13a4f96dbe" name="Changes" comment="1">
-      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/App.xaml" beforeDir="false" afterPath="$PROJECT_DIR$/App.xaml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/App.xaml.cs" beforeDir="false" afterPath="$PROJECT_DIR$/App.xaml.cs" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/LOGIN_WALKTHROUGH.md" beforeDir="false" afterPath="$PROJECT_DIR$/LOGIN_WALKTHROUGH.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/MainWindow.xaml" beforeDir="false" afterPath="$PROJECT_DIR$/MainWindow.xaml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/Models/UserProfile.cs" beforeDir="false" afterPath="$PROJECT_DIR$/Models/UserProfile.cs" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/Services/AudioPlayerService.cs" beforeDir="false" afterPath="$PROJECT_DIR$/Services/AudioPlayerService.cs" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/Services/StrawberryAuthService.cs" beforeDir="false" afterPath="$PROJECT_DIR$/Services/StrawberryAuthService.cs" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/Services/TrayIconService.cs" beforeDir="false" afterPath="$PROJECT_DIR$/Services/TrayIconService.cs" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/ViewModels/MainViewModel.cs" beforeDir="false" afterPath="$PROJECT_DIR$/ViewModels/MainViewModel.cs" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/ViewModels/SearchViewModel.cs" beforeDir="false" afterPath="$PROJECT_DIR$/ViewModels/SearchViewModel.cs" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/ViewModels/UserViewModel.cs" beforeDir="false" afterPath="$PROJECT_DIR$/ViewModels/UserViewModel.cs" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/Views/UserView.xaml" beforeDir="false" afterPath="$PROJECT_DIR$/Views/UserView.xaml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/chrelyonly-music-app-pc-net.csproj" beforeDir="false" afterPath="$PROJECT_DIR$/chrelyonly-music-app-pc-net.csproj" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/data/DatabaseService.cs" beforeDir="false" afterPath="$PROJECT_DIR$/data/DatabaseService.cs" afterDir="false" />
-    </list>
+    <list default="true" id="57926d94-7852-4b87-ab47-8a13a4f96dbe" name="Changes" comment="1" />
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
     <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
@@ -32,6 +16,18 @@
   <component name="Git.Settings">
     <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$" />
   </component>
+  <component name="GitHubPullRequestSearchHistory"><![CDATA[{
+  "lastFilter": {
+    "state": "OPEN",
+    "assignee": "chrelyonly"
+  }
+}]]></component>
+  <component name="GithubPullRequestsUISettings"><![CDATA[{
+  "selectedUrlAndAccountId": {
+    "url": "https://github.com/chrelyonly/chrelyonly-music-app-pc-net",
+    "accountId": "2296ac9b-0252-42e1-a0a1-e506e08f522a"
+  }
+}]]></component>
   <component name="ProjectColorInfo">{
   &quot;associatedIndex&quot;: 1,
   &quot;fromUser&quot;: false

@@ -7,39 +7,33 @@ public static class LogService
 {
     public static ObservableCollection<string> Logs { get; } = new();
 
-    private static readonly string LogFilePath;
-
-    static LogService()
-    {
-        var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ChrelyonlyMusicApp");
-        Directory.CreateDirectory(dir);
-        LogFilePath = Path.Combine(dir, "debug.log");
-        Log("===== LogService Initialized =====");
-    }
+    static LogService() => Log("===== LogService Initialized =====");
 
     public static void Log(string message)
     {
         var timeStr = DateTime.Now.ToString("HH:mm:ss.fff");
         var logLine = $"[{timeStr}] {message}";
-
         System.Diagnostics.Debug.WriteLine(logLine);
 
         try
         {
             var app = System.Windows.Application.Current;
-            if (app != null && app.Dispatcher != null)
+            if (app?.Dispatcher is { } dispatcher)
             {
-                app.Dispatcher.InvokeAsync(() =>
+                dispatcher.InvokeAsync(() =>
                 {
                     Logs.Add(logLine);
                     if (Logs.Count > 200) Logs.RemoveAt(0);
                 });
             }
-            File.AppendAllText(LogFilePath, logLine + Environment.NewLine);
         }
-        catch
+        catch { /* Diagnostic UI must never break logging. */ }
+
+        try
         {
-            // Ignore file logging exceptions
+            Directory.CreateDirectory(AppPaths.LogsDirectory);
+            File.AppendAllText(AppPaths.DebugLogPath, logLine + Environment.NewLine);
         }
+        catch { /* Portable folder may be read-only; logging is best effort. */ }
     }
 }
